@@ -49,7 +49,7 @@ export function BudgetFigure() {
   ]
   return (
     <Figure
-      title="Where the light goes"
+      title="Optical power budget"
       note={`Laser ${String(TX)} dBm, fibre ${String(KM_LOSS)} dB/km, joints 2 dB, noise ${fix(FLOOR, 0)} dBm, ${String(GHZ)} GHz per wavelength.`}
     >
       <Segmented
@@ -163,7 +163,7 @@ export function BudgetFigure() {
       </Canvas>
       <Controls>
         <Slider
-          label="Homes on the fibre"
+          label="Homes"
           value={power}
           min={1}
           max={7}
@@ -183,15 +183,15 @@ export function BudgetFigure() {
         items={[
           { label: 'Received power', value: `${fix(rx)} dBm` },
           {
-            label: 'Shannon limit, one wavelength',
+            label: 'Channel capacity',
             value: `${fix(total, 0)} Gbit/s`,
           },
           {
-            label: 'Limit per home',
+            label: 'Capacity per home',
             value: `${fix(each, each < 20 ? 2 : 0)} Gbit/s`,
           },
           {
-            label: 'Wavelengths down',
+            label: 'Downstream wavelengths',
             value: kind === 'GPON' ? '1' : String(users),
           },
         ]}
@@ -210,8 +210,8 @@ export function GemFigure() {
   const colors = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)']
   return (
     <Figure
-      title="128 fragments, handed out whole"
-      note="Of the 38 880 bytes in a 125 µs frame, 38 400 go into fragments of 300 bytes. Each colour change is a new home."
+      title="GEM fragment allocation"
+      note="125 µs frame: 38 400 payload bytes split into 128 fragments of 300 bytes. Each colour block is one home."
     >
       <Canvas
         height={(w) => {
@@ -243,7 +243,7 @@ export function GemFigure() {
         }}
       </Canvas>
       <Slider
-        label="Rate sold to each home"
+        label="Contracted rate per home"
         value={rate}
         min={10}
         max={300}
@@ -254,12 +254,12 @@ export function GemFigure() {
       <Readings
         items={[
           {
-            label: 'One fragment',
+            label: 'Fragment rate',
             value: `${fix(plan.granularityMbps)} Mbit/s`,
           },
-          { label: 'Fragments per home', value: String(plan.gemPerUser) },
-          { label: 'Homes per port', value: String(plan.users) },
-          { label: 'Unused in each home', value: `${fix(wasted, 1)} Mbit/s` },
+          { label: 'Fragments / home', value: String(plan.gemPerUser) },
+          { label: 'Homes / port', value: String(plan.users) },
+          { label: 'Unused / home', value: `${fix(wasted, 1)} Mbit/s` },
         ]}
       />
     </Figure>
@@ -280,8 +280,8 @@ export function ToneFigure() {
     1e6
   return (
     <Figure
-      title="Copper drops its high tones first"
-      note="A simplified loop: loss grows with length and with the square root of frequency. Below 138 kHz the band is left to voice and upstream. The rates are what the tones could carry in theory. The standards stop at 8 Mbit/s for ADSL and 24 for ADSL2+."
+      title="ADSL bit loading by loop length"
+      note="Below 138 kHz is reserved for voice and upstream. Theoretical tone sums shown; standards cap ADSL at 8 Mbit/s and ADSL2+ at 24 Mbit/s."
     >
       <Canvas
         height={210}
@@ -342,8 +342,8 @@ export function ToneFigure() {
       </Canvas>
       <Legend
         items={[
-          { label: 'tones of ADSL', color: 'var(--s1)' },
-          { label: 'tones added by ADSL2+', color: 'var(--s2)' },
+          { label: 'ADSL tones', color: 'var(--s1)' },
+          { label: 'ADSL2+ extra tones', color: 'var(--s2)' },
         ]}
       />
       <Slider
@@ -358,14 +358,13 @@ export function ToneFigure() {
       <Readings
         items={[
           {
-            label: 'ADSL tones, in theory',
+            label: 'ADSL (theoretical)',
             value: `${fix(rate(256), 1)} Mbit/s`,
           },
           {
-            label: 'ADSL2+ tones, in theory',
+            label: 'ADSL2+ (theoretical)',
             value: `${fix(rate(512), 1)} Mbit/s`,
           },
-          { label: 'One bit on one tone', value: '4 kbit/s' },
         ]}
       />
     </Figure>
@@ -388,19 +387,19 @@ const OWNERS: Readonly<
 > = {
   own: {
     newcomer: [1, 2, 3, 4, 5],
-    text: 'The entrant digs its own last mile. It controls everything and pays for everything.',
+    text: 'The entrant builds its own last mile: full technical control, highest capital cost.',
   },
   direct: {
     newcomer: [3, 4, 5],
-    text: 'The entrant rents the line and a corner of the exchange, where it installs its own equipment. It chooses speed and quality, one exchange at a time.',
+    text: 'The entrant rents the line and installs its own DSLAM/OLT in the exchange. Controls speed and quality, rolling out exchange by exchange.',
   },
   indirect: {
     newcomer: [5],
-    text: 'The entrant collects its customers at a handover point deep in the network of the incumbent. National reach at once, with little control over quality.',
+    text: 'The incumbent carries traffic to a regional handover point. Fast nationwide reach with limited control over quality.',
   },
   virtual: {
     newcomer: [],
-    text: 'A virtual operator owns the customer and the bill. The host network carries everything.',
+    text: 'The virtual operator handles billing and customer support; the host network carries all traffic.',
   },
 }
 
@@ -408,9 +407,9 @@ export function OwnerFigure() {
   const [mode, setMode] = useState<Access>('direct')
   const { newcomer, text } = OWNERS[mode]
   return (
-    <Figure title="Who runs which stretch">
+    <Figure title="Wholesale access models">
       <Segmented
-        label="How the entrant gets in"
+        label="Access model"
         value={mode}
         options={[
           { value: 'own', label: 'Own network' },
@@ -477,8 +476,8 @@ export function RangingFigure() {
   )
   return (
     <Figure
-      title="Three homes, one receiver"
-      note="Light needs 5 µs per kilometre and the grant had to travel down first, so every kilometre shifts a burst by 10 µs."
+      title="Upstream ranging"
+      note="Propagation is 5 µs/km each way (10 µs/km round trip)."
     >
       <Canvas
         height={196}
@@ -559,12 +558,12 @@ export function RangingFigure() {
       <Readings
         items={[
           {
-            label: 'At the exchange',
-            value: overlap ? 'Bursts collide' : 'One at a time',
+            label: 'At the OLT',
+            value: overlap ? 'Bursts collide' : 'Aligned',
             tone: overlap ? 'bad' : 'ok',
           },
           {
-            label: 'Extra wait at home A',
+            label: 'Equalisation delay (A)',
             value: ranged ? `${String((far - 4) * 10)} µs` : '0 µs',
           },
         ]}

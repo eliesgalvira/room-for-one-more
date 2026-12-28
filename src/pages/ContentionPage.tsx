@@ -17,18 +17,15 @@ export function ContentionPage() {
   return (
     <Lesson
       path="/contention"
-      lead="One exchange is arithmetic. Fifty stations are probability. This lesson is about what they waste between them, and whether they share what remains fairly."
+      lead="When many saturated stations contend for the same Wi-Fi channel, collisions and idle backoff slots dominate performance. This lesson covers the Bianchi saturation model, hidden stations, short-term fairness, EDCA priorities, and frame addressing."
       sections={[
         {
           id: 'saturation',
-          title: 'Everybody has something to send',
+          title: 'Saturation throughput',
           body: (
             <>
               <P>
-                Suppose all $n$ stations always have a packet waiting. Seen from
-                the channel, time is a sequence of slots of three kinds: idle,
-                success or collision. If each station transmits in a slot with
-                probability $\tau$, then
+                {tex`Suppose all $n$ stations always have a packet ready to send. Channel time breaks into a sequence of virtual slots of three types: idle, successful transmission, or collision. If each station transmits in a slot independently with probability $\tau$, then the probability $P_{tr}$ that at least one station transmits and the conditional probability $P_s$ that exactly one does are:`}
               </P>
               <Eq>
                 {tex`P_{tr} = 1-(1-\tau)^n \qquad P_s = \frac{n\tau(1-\tau)^{n-1}}{P_{tr}}`}
@@ -37,24 +34,28 @@ export function ContentionPage() {
                 {tex`S = \frac{P_{tr}P_s\,E[\text{payload}]}{(1-P_{tr})\,\sigma + P_{tr}P_s\,T_s + P_{tr}(1-P_s)\,T_c}`}
               </Eq>
               <P>
-                Read the fraction as **useful bits per average slot**. $T_s$ is
-                a whole successful exchange and $T_c$ what a collision wastes.
-                The model comes from Bianchi. The backoff rules give a second
-                equation, linking $\tau$ to the collision probability, and the
-                two are solved together.
+                The fraction $S$ equals **useful payload bits per average
+                slot**, where $\sigma$ is an idle slot, $T_s$ is a successful
+                exchange, and $T_c$ is a collision. Bianchi&apos;s model pairs
+                this throughput formula with a Markov chain linking $\tau$ to
+                the collision probability and solves both equations together.
               </P>
               <Predict
-                question="The smallest window is 32 slots and there is no noise. Going from 5 to 50 stations, which scheme suffers more?"
+                question="With CWmin = 32 slots and zero channel noise, increasing from 5 to 50 stations hurts which scheme more?"
                 options={['Basic access', 'RTS/CTS', 'Both lose the same']}
                 answer={0}
-                why="Both collide more. In basic access each collision burns a whole data frame, with RTS/CTS only an RTS. The curve of RTS/CTS stays almost flat. With a window of 1024 slots both improve instead, because idle slots were the larger cost."
+                why="Collisions increase in both schemes. Under basic access each collision wastes a full data frame, whereas under RTS/CTS it wastes only a short RTS, keeping throughput nearly flat. With CWmin = 1024, both curves rise first because idle slots were the main loss."
               />
               <SaturationFigure />
               <P>
-                Noise enters the same formula. If a data frame is spoiled with
-                probability $p_e$, a success needs a single sender **and** a
-                clean frame. In basic access everything else that is sent costs
-                as much as a collision:
+                Channel errors enter the same denominator. If noise corrupts a
+                non-colliding data frame with probability $p_e$, a success
+                requires both a single transmitter **and** an error-free frame.
+                Under basic access, a corrupted frame gets no ACK and occupies
+                the channel for $T_c$, the same duration as a collision. Under
+                RTS/CTS, the reservation handshake already succeeded before the
+                data frame is corrupted, so a spoiled data frame wastes a full
+                exchange $T_s$:
               </P>
               <Eq>
                 {tex`P_{\text{good}} = (1-p_e)\,P_{tr}P_s \qquad P_{\text{bad}} = P_{tr} - P_{\text{good}} \qquad S = \frac{P_{\text{good}}\,E[\text{payload}]}{(1-P_{tr})\,\sigma + P_{\text{good}}T_s + P_{\text{bad}}T_c}`}
@@ -62,8 +63,8 @@ export function ContentionPage() {
               <List
                 items={[
                   '**Small window, many stations:** collisions dominate.',
-                  '**Large window, few stations:** idle slots dominate.',
-                  '**RTS/CTS** pays off with long frames, many stations or hidden ones. With short frames the reservation costs more than it saves.',
+                  '**Large window, few stations:** idle backoff slots dominate.',
+                  '**RTS/CTS** pays off with long frames, many contenders, or hidden stations. For short frames, the handshake overhead exceeds the collision savings.',
                 ]}
               />
             </>
@@ -71,133 +72,142 @@ export function ContentionPage() {
         },
         {
           id: 'hidden',
-          title: 'The station you cannot hear',
+          title: 'Hidden stations',
           body: (
             <>
               <P>
-                Listening before talking only works if you can hear whoever is
-                talking. Two stations on opposite sides of an access point may
-                both reach it and never hear each other.
+                Carrier sensing works only when competing transmitters can hear
+                each other. Two stations on opposite sides of an access point
+                may both reach the AP while sitting outside each other&apos;s
+                radio range.
               </P>
               <HiddenFigure />
               <P>
-                RTS and CTS announce how long the exchange will last. Whoever
-                hears either one writes it down in its **NAV** and treats the
-                channel as busy until then, without listening. Collisions can
-                still happen, but on a 20-byte RTS.
+                RTS and CTS carry a duration field covering the entire upcoming
+                exchange. Any station that hears either frame updates its
+                **NAV** (network allocation vector) and defers until the
+                exchange finishes, even if it cannot sense the sender&apos;s
+                radio signal. Collisions can still happen on the 20-byte RTS,
+                leaving the data frame protected.
               </P>
             </>
           ),
         },
         {
           id: 'jain',
-          title: 'Measuring fairness',
+          title: 'Short-term fairness and Jain index',
+          sub: [{ id: 'worked-jain', title: 'Jain index for one window' }],
           body: (
             <>
               <P>
-                DCF is fair over an hour. Over a few packets it may not be,
-                because after a collision the losers draw from a larger window
-                while the winner starts again from the smallest. The Jain index
-                puts a number on it:
+                {tex`DCF is fair over long intervals. Over a handful of packets it can become skewed: after a collision, the losers double their contention window while the winner resets to $\text{CW}_{\min}$ and is likely to win again. The Jain index quantifies fairness across $N$ hosts:`}
               </P>
               <Eq>
                 {tex`F = \frac{\left(\sum_i x_i\right)^2}{N\sum_i x_i^2}`}
               </Eq>
               <P>
-                It is 1 when all $N$ hosts get the same and $1/N$ when one takes
-                everything. For short-term fairness, slide a window of a few
-                packets over the sequence of transmissions and average.
+                $F$ equals 1 when all $N$ hosts send equally and $1/N$ when one
+                host takes every packet. To measure short-term fairness, slide a
+                fixed window across the transmission trace and average $F$ over
+                all windows.
               </P>
               <P>
-                The window is often given **normalised**, in packets per host. A
-                normalised window of 2 with three hosts holds 6 packets.
+                Window size is often given **normalised**, in packets per host.
+                With three hosts, a normalised window of 2 spans $2 \times 3 =
+                6$ packets.
               </P>
               <JainFigure />
               <Worked
-                title="One window by hand"
-                problem="In a window of 6 packets, host A sent 4, host B sent 1 and host C sent 1."
+                id="worked-jain"
+                title="Jain index for one window"
+                problem="In a window of 6 packets across three hosts, A sent 4, B sent 1, and C sent 1. Compute the Jain index."
                 steps={[
-                  { do: 'Square of the sum.', eq: tex`(4+1+1)^2 = 36` },
+                  { do: 'Square the sum of counts.', eq: tex`(4+1+1)^2 = 36` },
                   {
-                    do: 'Number of hosts times the sum of squares.',
+                    do: 'Multiply the number of hosts by the sum of squares.',
                     eq: tex`3\,(16+1+1) = 54`,
                   },
                   {
-                    do: 'Divide.',
+                    do: 'Divide numerator by denominator.',
                     eq: tex`F = 36/54 = ${tn(jain([4, 1, 1]), 3)}`,
                   },
                 ]}
               />
               <P>
-                The mean index climbs towards 1 as the window grows. The sooner
-                a scheme reaches 0.95, the fairer it is in the short term. A
-                fixed contention window does better than one that doubles.
+                As window size grows, mean $F$ approaches 1. The smaller the
+                window needed to reach a threshold such as 0.95, the better the
+                short-term fairness. A fixed contention window achieves better
+                short-term fairness than binary exponential backoff.
               </P>
             </>
           ),
         },
         {
           id: 'priority',
-          title: 'Priorities',
+          title: 'EDCA priorities',
           body: (
             <>
               <P>
-                The order of the waits is the order of the priorities. An ACK
-                needs only a SIFS, so nobody can slip in before it. EDCA extends
-                the idea to data with four classes of traffic.
+                Shorter interframe spaces give higher channel priority: an ACK
+                waits only one SIFS, so no data station can preempt it. EDCA
+                extends this mechanism to four access categories by giving
+                higher-priority traffic shorter waits and smaller contention
+                windows.
               </P>
               <Table
-                caption="How EDCA tells voice from background"
-                head={['Knob', 'Voice', 'Background']}
+                caption="EDCA parameter contrast: voice vs background"
+                head={['Parameter', 'Voice', 'Background']}
                 rows={[
                   ['AIFS', '2 slots after SIFS', '7 slots after SIFS'],
-                  ['CWmin', 'small', 'large'],
-                  ['TXOP', 'a limited time', 'one frame'],
+                  ['CWmin', 'Small', 'Large'],
+                  ['TXOP', 'Bounded burst duration', 'Single frame'],
                 ]}
               />
               <Eq>
                 {tex`\text{SIFS} < \text{PIFS} < \text{DIFS} \qquad \text{DIFS} = \text{SIFS} + 2\,t_{\text{slot}} \qquad \text{AIFS} = \text{SIFS} + \text{AIFSN}\cdot t_{\text{slot}}`}
               </Eq>
               <P>
-                None of this is a guarantee. Voice has better odds in each
-                contention, and enough voice stations still collide with each
-                other.
+                EDCA provides statistical priority rather than hard guarantees.
+                Voice wins contention more often, yet heavy voice traffic still
+                collides with itself.
               </P>
             </>
           ),
         },
         {
           id: 'addresses',
-          title: 'Three addresses',
+          title: 'Three MAC addresses',
           body: (
             <>
               <P>
-                An Ethernet frame names two machines. A Wi-Fi frame also has to
-                name the access point in between. Two bits, To DS and From DS,
-                say how to read the three.
+                An Ethernet frame carries two MAC addresses (source and
+                destination). A Wi-Fi frame in an infrastructure BSS also names
+                the access point, using three address fields whose roles are set
+                by the To DS and From DS bits.
               </P>
               <AddressFigure />
               <P>
-                Address 1 is always whoever must receive **this** hop, and
-                address 2 whoever transmits it. In a cell with an access point,
-                a packet between two of its stations shows up twice in a capture
-                on the air, going up and coming down. In ad hoc mode it crosses
-                once.
+                Address 1 is always the immediate receiver on **this** wireless
+                hop, and Address 2 is always the immediate transmitter. Between
+                two stations in the same BSS, a wireless capture records the
+                packet twice (station to AP, then AP to station). In ad hoc
+                mode, it crosses once.
               </P>
             </>
           ),
         },
         {
           id: 'channels',
-          title: 'Choosing a channel',
+          title: 'Channel planning',
           body: (
             <>
               <ChannelFigure />
               <P>
-                Two networks on the **same** channel hear each other and take
-                turns. Two on channels that overlap **in part** often do not
-                recognise each other and simply interfere. The 5 GHz band has
-                many more 20 MHz channels, none overlapping, with shorter reach.
+                Two BSSs on the **same** channel decode each other&apos;s
+                preambles and share turns cleanly through DCF. Two BSSs on
+                **partially overlapping** channels fail to decode each other and
+                cause raw interference. The 5 GHz band offers many
+                non-overlapping 20 MHz channels at shorter radio range.
               </P>
             </>
           ),
@@ -208,11 +218,11 @@ export function ContentionPage() {
           body: (
             <ByHeart
               items={[
-                'BSS: one access point and its stations. ESS: several, joined by a distribution system, with one name (SSID).',
-                'After a collision the window doubles, from CWmin to CWmax. After a success it returns to CWmin.',
-                'Passive scanning listens for beacons. Active scanning sends probes.',
-                'Joining: scan, authenticate, associate, then the key handshake.',
-                'WEP is broken. WPA2 uses AES in CCMP. WPA3 protects the password against offline guessing.',
+                'BSS: one access point and its associated stations. ESS: multiple BSSs linked by a distribution system under one SSID.',
+                'After a collision, CW doubles up to CWmax. After a success, CW resets to CWmin.',
+                'Passive scanning listens for periodic beacons; active scanning broadcasts probe requests.',
+                'Association sequence: scan, authenticate, associate, then four-way key handshake.',
+                'WEP is broken; WPA2 uses AES-CCMP; WPA3 adds SAE to block offline dictionary attacks.',
               ]}
             />
           ),

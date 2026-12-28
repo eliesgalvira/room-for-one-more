@@ -24,7 +24,7 @@ const theory = (rng: Rng): Array<Part> => [
     rng,
     'Why does RTS/CTS keep throughput nearly flat as stations join?',
     [
-      'A collision wastes one short RTS, not a whole data frame',
+      'A collision wastes only a short 20-byte RTS',
       'It removes collisions altogether',
       'It makes the contention window larger',
       'Data frames travel at a higher rate',
@@ -114,8 +114,8 @@ export const contentionDrills: ReadonlyArray<Drill> = [
   {
     id: 'slot-by-slot',
     unit: '/contention',
-    title: 'Throughput from slot probabilities',
-    asks: 'Busy, successful, the throughput, and what noise takes away',
+    title: 'Bianchi slot throughput',
+    asks: 'Transmission probability, success probability, throughput, noise loss',
     minutes: 13,
     make: (rng) => {
       const n = pick(rng, [4, 5, 8, 10, 15])
@@ -209,8 +209,8 @@ export const contentionDrills: ReadonlyArray<Drill> = [
   {
     id: 'jain-window',
     unit: '/contention',
-    title: 'Fairness through a sliding window',
-    asks: 'Normalised size, two windows and the average',
+    title: 'Sliding-window Jain index',
+    asks: 'Normalised window size, per-window values, mean index',
     minutes: 8,
     make: (rng) => {
       const hosts = ['A', 'B', 'C']
@@ -278,11 +278,11 @@ export const contentionDrills: ReadonlyArray<Drill> = [
   {
     id: 'wifi-theory',
     unit: '/contention',
-    title: 'Wi-Fi in words',
+    title: 'Wi-Fi contention concepts',
     asks: 'Four short questions drawn from eleven',
     minutes: 8,
     make: (rng) => ({
-      statement: ['Short answers, as on paper.'],
+      statement: [],
       parts: sample(rng, theory(rng), 4),
     }),
   },

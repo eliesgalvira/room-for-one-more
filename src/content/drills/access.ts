@@ -120,8 +120,8 @@ export const accessDrills: ReadonlyArray<Drill> = [
   {
     id: 'optical-budget',
     unit: '/access',
-    title: 'From laser to megabits',
-    asks: 'Received power, SNR, Shannon limit, GPON against WRPON',
+    title: 'Optical power budget and Shannon capacity',
+    asks: 'Received power, SNR, Shannon capacity, GPON vs WRPON',
     minutes: 12,
     make: (rng) => {
       const users = pick(rng, [32, 48, 64, 96])
@@ -161,41 +161,41 @@ export const accessDrills: ReadonlyArray<Drill> = [
             check: number(snr, 'dB'),
             solution: [
               {
-                do: 'In decibels, a subtraction.',
+                do: 'Subtract the noise floor in dB.',
                 eq: tex`\text{SNR} = ${tn(rx)} - (${String(noise)}) = ${tn(snr)}\text{ dB}`,
               },
             ],
           },
           {
-            ask: 'What is the most the channel can carry?',
+            ask: 'What is the maximum Shannon capacity of the channel?',
             check: number(total, 'Gbit/s'),
             solution: [
               {
-                do: 'Shannon, with the SNR back in linear units.',
+                do: 'Convert SNR to a linear ratio and apply Shannon.',
                 eq: tex`C = ${String(ghz)}\log_2\!\left(1 + 10^{${tn(snr / 10, 3)}}\right) = ${tn(total)}\text{ Gbit/s}`,
               },
             ],
           },
           {
-            ask: 'How much is that per home?',
+            ask: 'What is the capacity per home in GPON?',
             check: number(total / users, 'Gbit/s'),
             solution: [
               {
-                do: 'In a GPON all homes share the wavelength.',
+                do: 'All homes share one wavelength in GPON.',
                 eq: tex`\frac{${tn(total)}}{${String(users)}} = ${tn(total / users)}\text{ Gbit/s}`,
               },
             ],
           },
           {
-            ask: 'And per home in a WRPON with the same laser, fibre and channel?',
+            ask: 'What is the capacity per home in a WRPON with the same laser, fibre, and channel?',
             check: number(routed, 'Gbit/s'),
             solution: [
               {
-                do: 'There is no splitting loss.',
+                do: 'A wavelength router removes splitting loss.',
                 eq: tex`\text{SNR} = ${tn(snr)} + ${tn(splitterLossDb(users))} = ${tn(direct)}\text{ dB}`,
               },
               {
-                do: 'Each home has the whole channel.',
+                do: 'Each home gets the full channel.',
                 eq: tex`C = ${String(ghz)}\log_2\!\left(1 + 10^{${tn(direct / 10, 3)}}\right) = ${tn(routed)}\text{ Gbit/s}`,
               },
             ],
@@ -207,8 +207,8 @@ export const accessDrills: ReadonlyArray<Drill> = [
   {
     id: 'optical-reach',
     unit: '/access',
-    title: 'How far, and how many colours',
-    asks: 'Two splitting stages, maximum distance, channel width',
+    title: 'Cascaded splitters, reach, and WDM spacing',
+    asks: 'Two splitting stages, maximum reach, WDM channel width',
     minutes: 9,
     make: (rng) => {
       const first = pick(rng, [2, 4, 8])
@@ -245,25 +245,25 @@ export const accessDrills: ReadonlyArray<Drill> = [
             ],
           },
           {
-            ask: 'What is the longest fibre that still works?',
+            ask: 'What is the maximum fibre reach?',
             check: number(km, 'km'),
             solution: [
               {
-                do: 'Spend on fibre whatever the other losses leave.',
+                do: 'Divide the remaining link margin by the attenuation per kilometre.',
                 eq: tex`d = \frac{${String(tx)} - (${String(floor)}) - ${tn(splitterLossDb(ways))} - ${String(extra)}}{${tn(loss)}} = ${tn(km)}\text{ km}`,
               },
             ],
           },
           {
-            ask: `The network moves to WDM with ${String(colours)} wavelengths between ${String(low)} and ${String(high)} nm. How wide is each channel? Take $c = 3\\cdot10^8$ m/s.`,
+            ask: `The network upgrades to WDM with ${String(colours)} wavelengths between ${String(low)} and ${String(high)} nm. How wide is each channel? Take $c = 3\\cdot10^8$ m/s.`,
             check: number(width, 'GHz'),
             solution: [
               {
-                do: 'Turn both ends of the band into frequencies and subtract.',
+                do: 'Convert both band edges to frequencies and subtract.',
                 eq: tex`B = \frac{c}{${String(low)}\text{ nm}} - \frac{c}{${String(high)}\text{ nm}} = ${tn(spectrumGhz(low, high) / 1000, 3)}\text{ THz}`,
               },
               {
-                do: 'Share it equally.',
+                do: 'Divide equally across the channels.',
                 eq: tex`\frac{${tn(spectrumGhz(low, high), 0)}}{${String(colours)}} = ${tn(width)}\text{ GHz}`,
               },
             ],
@@ -275,8 +275,8 @@ export const accessDrills: ReadonlyArray<Drill> = [
   {
     id: 'splitter-place',
     unit: '/access',
-    title: 'Where to put the splitter',
-    asks: 'Largest splitter, fibre left to lay, symbol rate',
+    title: 'Splitter placement and symbol rate',
+    asks: 'Maximum split ratio, minimum feeder length, symbol rate',
     minutes: 11,
     make: (rng) => {
       const p = until(
@@ -311,11 +311,11 @@ export const accessDrills: ReadonlyArray<Drill> = [
             check: exact(most, 'homes'),
             solution: [
               {
-                do: 'Whatever the other losses leave may go into splitting.',
+                do: 'Find the power margin left for splitting.',
                 eq: tex`10\log_{10}N \le ${String(p.tx)} - (${String(p.floor)}) - ${String(p.extra)} - ${String(p.km)}\cdot ${tn(p.loss)} = ${tn(left)}\text{ dB}`,
               },
               {
-                do: 'Undo the logarithm and round down.',
+                do: 'Invert the logarithm and round down.',
                 eq: tex`N = \left\lfloor 10^{${tn(left / 10, 3)}} \right\rfloor = ${String(most)}`,
               },
             ],
@@ -356,8 +356,8 @@ export const accessDrills: ReadonlyArray<Drill> = [
   {
     id: 'gem-ports',
     unit: '/access',
-    title: 'Dimensioning with GEM fragments',
-    asks: 'Granularity, fragments per home, ports in the exchange',
+    title: 'GEM fragment dimensioning',
+    asks: 'Fragment rate, fragments per home, OLT ports',
     minutes: 8,
     make: (rng) => {
       const frame = pick(rng, [38144, 38400, 38656])
@@ -418,8 +418,8 @@ export const accessDrills: ReadonlyArray<Drill> = [
   {
     id: 'wavelength-plan',
     unit: '/access',
-    title: 'A wavelength for every home',
-    asks: 'Homes per fibre, fibres, and the SNR a smaller splitter wins back',
+    title: 'WPON wavelength dimensioning',
+    asks: 'Homes per fibre, required fibres, optical power gain',
     minutes: 8,
     make: (rng) => {
       const colours = pick(rng, [32, 64, 80, 96])
@@ -469,11 +469,11 @@ export const accessDrills: ReadonlyArray<Drill> = [
   {
     id: 'access-theory',
     unit: '/access',
-    title: 'Access networks in words',
+    title: 'Access networks concepts',
     asks: 'Four short questions drawn from eleven',
     minutes: 8,
     make: (rng) => ({
-      statement: ['Short answers, as on paper.'],
+      statement: [],
       parts: sample(rng, theory(rng), 4),
     }),
   },

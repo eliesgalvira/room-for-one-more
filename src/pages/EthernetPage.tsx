@@ -17,34 +17,35 @@ export function EthernetPage() {
   return (
     <Lesson
       path="/ethernet"
-      lead="Ethernet began as one shared cable and became a mesh of switches. The frame never changed, and most of its odd rules are memories of the cable."
+      lead="Ethernet evolved from a shared coaxial bus into switched full-duplex links while keeping the same frame format. This lesson covers switch forwarding, frame overhead, CSMA/CD minimum frame size, spanning tree, VLANs, and ARP."
       sections={[
         {
           id: 'switch',
-          title: 'From hub to switch',
+          title: 'Hubs and switches',
           body: (
             <>
               <P>
-                A hub repeats electrical signals. Everything plugged into it
-                shares one cable, one capacity and one **collision domain**. A
-                switch receives whole frames, looks at them and chooses a port.
+                A hub repeats every electrical signal to every other port, so
+                all connected hosts share one bandwidth pool and one **collision
+                domain**. A switch buffers complete frames, reads their MAC
+                headers, and forwards each frame only to the relevant port.
               </P>
               <Predict
-                question="A switch has just been turned on. A sends a frame to B, and then B answers. Where does the answer go?"
+                question="A switch has just powered on with an empty MAC table. Host A sends a frame to host B, and host B replies to host A. Where does B's reply go?"
                 options={[
-                  'Out of every port, since the table is empty',
-                  'Only to A',
-                  'Nowhere until ARP has finished',
+                  'Flooded out of every port, because the table started empty',
+                  'Only to host A',
+                  'Dropped until ARP completes',
                 ]}
                 answer={1}
-                why="The first frame taught the switch where A is. It learns from **source** addresses, so whoever speaks becomes known."
+                why="The switch learns from **source** addresses. Receiving A's first frame records A's port, so B's reply is forwarded directly to A."
               />
               <SwitchFigure />
               <List
                 items={[
-                  '**Learn:** write the source address and its port, with an age. Entries that go unused for a few minutes are deleted.',
-                  '**Decide:** a known destination goes to its port. An unknown one, or a broadcast, goes to every port but the one it came from.',
-                  '**Store and forward** waits for the whole frame and checks it. **Cut-through** starts as soon as it has read the destination, and lets damaged frames through.',
+                  '**Learn:** record each incoming frame source MAC and ingress port with an ageing timer; unused entries expire after a few minutes.',
+                  '**Forward:** send a known unicast destination to its recorded port; flood an unknown unicast or broadcast out of all other ports.',
+                  '**Store-and-forward** buffers the entire frame and verifies its FCS before sending. **Cut-through** starts forwarding as soon as it reads the destination MAC, reducing latency while passing corrupted frames.',
                 ]}
               />
             </>
@@ -52,129 +53,136 @@ export function EthernetPage() {
         },
         {
           id: 'inside',
-          title: 'Inside the box',
+          title: 'Switch architecture',
           body: (
             <>
               <P>
-                Four parts do the work. An **interface** per port receives the
-                frame and checks it. **Buffers** hold it while it waits. The
-                **address table** says which port it leaves by. The **fabric**
-                (a bus, a shared memory or a crossbar) carries it there, many
-                frames at a time.
+                A switch has four main subsystems. Each port has a physical and
+                MAC **interface** that receives and checks frames. **Buffers**
+                hold frames waiting for an output link. The **MAC address
+                table** maps destinations to ports. The **switching fabric** (a
+                bus, shared memory, or crossbar) transfers multiple frames
+                across ports concurrently.
               </P>
               <InsideFigure />
               <P>
-                The fabric can be as fast as you like and still not help when
-                several inputs want one output. The queue grows, the buffer
-                fills and frames are lost. The switch can send **PAUSE** to its
-                neighbours before that happens, and the wait moves to the
-                senders. The lasting cure is a faster link, or an aggregated
-                one, towards the busy host.
+                Even a non-blocking fabric overflows when multiple input ports
+                transmit continuously to one output port. The output queue fills
+                and drops frames. Sending **PAUSE** frames (802.3x) slows
+                upstream neighbours temporarily; a higher-rate or aggregated
+                link towards the busy host fixes the bottleneck permanently.
               </P>
             </>
           ),
         },
         {
           id: 'frame',
-          title: 'The frame',
+          title: 'Frame structure and wire overhead',
           body: (
             <>
               <P>
-                Around each payload there are 14 bytes of header, 4 of checksum,
-                8 of preamble and a silence worth 12. A capture shows neither
-                the preamble nor the gap, and usually not the checksum either.
-                The wire pays for all of them.
+                Every Ethernet payload carries 14 bytes of MAC header, 4 bytes
+                of FCS checksum, an 8-byte preamble/SFD, and a 12-byte
+                inter-frame gap. Packet captures hide the preamble, gap, and
+                usually the FCS, yet all 38 bytes consume transmission time on
+                the wire.
               </P>
               <FrameFigure />
               <P>
-                The two bytes after the addresses mean one of two things. From
-                0x0600 up they are a **type**, such as 0x0800 for IPv4. Below
-                that they are a **length**, and the type comes later in 8 bytes
-                of LLC/SNAP.
+                The two bytes following the source MAC serve two roles. Values
+                of 0x0600 (1536) and above specify an **EtherType** (such as
+                0x0800 for IPv4). Values up to 1500 give an 802.3 payload
+                **length**, followed by an 8-byte LLC/SNAP header carrying the
+                protocol type (1501 to 1535 are unspecified).
               </P>
             </>
           ),
         },
         {
           id: 'minimum',
-          title: 'Why 64 bytes',
+          title: 'Minimum 64-byte frame',
           body: (
             <>
               <P>
-                On a shared cable the sender listens while it talks. If the
-                frame ends before the news of a collision comes back, the sender
-                believes all went well. So a frame has to last at least one
-                round trip.
+                Under half-duplex CSMA/CD, a transmitter monitors the cable
+                while sending. If its frame finishes before a collision signal
+                returns from the far end, the sender misses the collision. Every
+                frame must therefore last at least one full round-trip
+                propagation time:
               </P>
               <Eq>{tex`L_{\min} = R\cdot 2\,t_{\text{prop}}`}</Eq>
               <CollisionFigure />
               <P>
-                Ten times the rate means ten times less distance for the same
-                frame. Switches with full-duplex links ended the problem: each
-                direction has its own path and nothing collides. The 64 bytes
-                stay for compatibility.
+                Multiplying link speed by ten cuts maximum cable reach by ten
+                for the same minimum frame size. Modern full-duplex switched
+                links eliminate collisions entirely because transmit and receive
+                paths are separate; the 64-byte minimum remains for backwards
+                compatibility.
               </P>
               <P>
-                After the $n$th collision in a row, a station waits a random
-                number of slots from 0 to $2^k-1$, where $k$ is $n$ up to a
-                maximum of 10. A slot lasts 512 bits, and after 16 attempts it
-                gives up. Whoever wins starts the next round from a small window
-                while the loser has a larger one, and tends to win again. That
-                is the **capture effect**.
+                After the $n$th consecutive collision, a station waits a random
+                integer number of 512-bit slot times from $0$ to $2^k - 1$,
+                where $k = \min(n, 10)$, giving up after 16 attempts. Because
+                the winner resets its window while the loser doubles it, the
+                winner tends to keep winning consecutive frames (the **capture
+                effect**).
               </P>
             </>
           ),
         },
         {
           id: 'tree',
-          title: 'Spanning tree',
+          title: 'Spanning tree and link aggregation',
           body: (
             <>
               <P>
-                Spare links keep a network alive when one breaks. They also form
-                loops, and a broadcast in a loop never dies: frames carry no
-                counter to stop them. Spanning tree blocks just enough ports to
-                leave a tree, and opens them again if a link fails.
+                Redundant links protect against cable failures, yet Ethernet
+                frames have no hop limit, so any physical loop lets broadcasts
+                circulate indefinitely. Spanning Tree Protocol (STP) blocks
+                selected ports to form a loop-free tree and unblocks them
+                automatically if an active link fails.
               </P>
               <TreeFigure />
               <List
                 items={[
-                  'The lowest bridge ID becomes the **root**.',
-                  'Every other switch keeps one **root port**, the one with the cheapest path to the root.',
-                  'Every link keeps one **designated port**, at the end that is closer to the root.',
-                  'Any port that is neither is blocked. It still listens for the control messages (BPDU).',
+                  'The switch with the lowest bridge ID becomes the **root bridge**.',
+                  'Every non-root switch selects one **root port** (R) with the lowest path cost to the root.',
+                  'Every active link selects one **designated port** (D) at the switch closer to the root.',
+                  'All remaining ports enter the **blocked** state, dropping data frames while still receiving BPDUs.',
                 ]}
               />
               <P>
-                The tree is good for reaching the root and says nothing about
-                other pairs. Switches 3 and 4 may be neighbours and still talk
-                through switch 1.
+                STP optimises paths to the root bridge rather than between
+                arbitrary pairs, so adjacent switches 3 and 4 may still exchange
+                traffic via switch 1.
               </P>
               <P>
-                Two parallel cables are a loop as well, so one stays idle.
-                **Link aggregation** (LACP) turns them into a single logical
-                link. Both carry traffic, and if one breaks the other goes on.
-                One conversation stays on one cable, to keep its frames in
-                order.
+                Two parallel cables between switches also form a loop, so STP
+                blocks one. **Link aggregation** (LACP) bundles parallel cables
+                into one logical link so both carry traffic and survive a single
+                cable failure. Hashing keeps all frames of a given conversation
+                on one cable to preserve frame order.
               </P>
             </>
           ),
         },
         {
           id: 'vlan',
-          title: 'VLAN',
+          title: 'VLANs',
           body: (
             <>
               <P>
-                A VLAN is a broadcast domain drawn by configuration instead of
-                cabling. Ports towards hosts belong to one VLAN and send plain
-                frames. Links between switches carry several, so each frame gets
-                a 4-byte **tag** that says which one it belongs to.
+                A VLAN defines a logical broadcast domain by switch
+                configuration rather than physical wiring. Access ports towards
+                end hosts carry untagged frames for a single VLAN; trunk links
+                between switches carry multiple VLANs by inserting a 4-byte
+                802.1Q **tag** identifying each frame&apos;s VLAN.
               </P>
               <VlanFigure />
               <P>
-                Two VLANs are two IP subnets. To cross, a packet has to climb to
-                a router, even if both hosts share a switch.
+                Separate VLANs map to separate IP subnets. Traffic between two
+                VLANs must pass through a router or layer-3 switch, even when
+                both hosts plug into the same physical switch.
               </P>
             </>
           ),
@@ -185,15 +193,17 @@ export function EthernetPage() {
           body: (
             <>
               <P>
-                An application gives an IP address. The frame needs a MAC
-                address. ARP asks for it by broadcast, and the owner answers.
-                The subtle point is **whose** address to ask for.
+                Sending an IP packet over Ethernet requires a destination MAC
+                address. ARP broadcasts a query on the local subnet, and the
+                matching host replies with its MAC address.
               </P>
               <ArpFigure />
               <P>
-                The mask decides. If the destination is in your subnet, ask for
-                it directly. Otherwise ask for the gateway and leave the IP
-                destination alone.
+                The subnet mask determines which IP address ARP queries. If the
+                destination lies in the local subnet, ARP resolves the
+                destination host directly. Otherwise ARP resolves the default
+                gateway&apos;s MAC address while leaving the IP header
+                unchanged.
               </P>
             </>
           ),
@@ -204,8 +214,8 @@ export function EthernetPage() {
           body: (
             <>
               <Table
-                caption="Power over Ethernet"
-                head={['Standard', 'At the switch', 'At the device']}
+                caption="Power over Ethernet standards"
+                head={['Standard', 'At the switch', 'At the powered device']}
                 rows={[
                   ['802.3af', '15.4 W', '12.95 W'],
                   ['802.3at', '30 W', '25.5 W'],
@@ -214,11 +224,11 @@ export function EthernetPage() {
               />
               <ByHeart
                 items={[
-                  'Payload from 46 to 1500 bytes. Frame from 64 to 1518, or 1522 with a tag.',
-                  'PAUSE (802.3x) stops the whole link. Priority flow control (802.1Qbb) stops one class.',
-                  'Fibre carries no power. A device at the end of a fibre needs its own supply, or a media converter with PoE next to it.',
-                  'Autonegotiation picks the best mode both ends announce. If one end has it turned off, the other can only guess the speed and falls back to half duplex.',
-                  'Same MAC on two ports in quick succession: suspect a loop.',
+                  'Ethernet payload spans 46 to 1500 bytes; full frame spans 64 to 1518 bytes (1522 bytes with an 802.1Q tag).',
+                  'PAUSE (802.3x) halts the entire link; Priority Flow Control (802.1Qbb) pauses one traffic class.',
+                  'Optical fibre carries zero electrical power; remote devices over fibre need local power or a PoE media converter.',
+                  'Autonegotiation picks the highest shared speed and duplex mode. If one end disables it, the other detects speed and falls back to half duplex (causing a duplex mismatch).',
+                  'Seeing the same source MAC flap rapidly across two ports indicates a layer-2 loop.',
                 ]}
               />
             </>

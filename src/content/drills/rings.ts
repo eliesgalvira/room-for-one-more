@@ -105,8 +105,8 @@ export const ringDrills: ReadonlyArray<Drill> = [
   {
     id: 'ring-cut',
     unit: '/rings',
-    title: 'A ring before and after a cut',
-    asks: 'Fair rates, the wrapped path, the new rates',
+    title: 'Dual ring before and after a cut',
+    asks: 'Intact rates, loopback path, post-cut rates',
     minutes: 14,
     make: (rng) => {
       const capacity = pick(rng, [10, 12, 60, 100])
@@ -196,8 +196,8 @@ export const ringDrills: ReadonlyArray<Drill> = [
   {
     id: 'ring-recover',
     unit: '/rings',
-    title: 'Read the flows from the links',
-    asks: 'Rates from the loads after a cut, and what the ring carried before',
+    title: 'Recovering flow rates from link loads',
+    asks: 'Post-cut flow rates and pre-cut peak link load',
     minutes: 10,
     make: (rng) => {
       const nodes = 6
@@ -237,7 +237,7 @@ export const ringDrills: ReadonlyArray<Drill> = [
             do:
               settled.length === 0
                 ? `Only flow ${String(flow + 1)} uses ${spanName(next.id)}, so it carries ${String(rate)} Gbit/s.`
-                : `${spanName(next.id)} carries ${String(next.load)}. Taking away ${settled.length === 1 ? 'flow' : 'flows'} ${list(settled.map((f) => f + 1))} leaves ${String(rate)} for flow ${String(flow + 1)}.`,
+                : `${spanName(next.id)} carries ${String(next.load)} Gbit/s. Subtracting ${settled.length === 1 ? 'flow' : 'flows'} ${list(settled.map((f) => f + 1))} leaves ${String(rate)} Gbit/s for flow ${String(flow + 1)}.`,
           })
         }
         return { loads, known, steps }
@@ -268,7 +268,7 @@ export const ringDrills: ReadonlyArray<Drill> = [
             changed.length < 3 &&
             known.size === 3 &&
             // At least one rate has to be found by subtraction.
-            steps.some((s) => s.do.includes('Taking away')) &&
+            steps.some((s) => s.do.includes('Subtracting')) &&
             new Set(now.map((x) => x.join())).size === 3 &&
             Math.max(...linkLoads(was, rates).values()) > Math.max(...rates)
           )
@@ -318,8 +318,8 @@ export const ringDrills: ReadonlyArray<Drill> = [
   {
     id: 'timed-transfers',
     unit: '/rings',
-    title: 'Flows that come and go',
-    asks: 'Fair rates second by second, with and without weights',
+    title: 'Timed transfers and weights',
+    asks: 'Interval-by-interval fair rates, total volume, weighted share',
     minutes: 11,
     make: (rng) => {
       const label = (id: string) => `Link ${id.slice(1)}`
@@ -424,8 +424,8 @@ export const ringDrills: ReadonlyArray<Drill> = [
   {
     id: 'minimum-rates',
     unit: '/rings',
-    title: 'Three ways to share the rest',
-    asks: 'Equal extra, proportional to the minimum, constant-rate traffic',
+    title: 'Minimum-rate sharing rules',
+    asks: 'Equal surplus, proportional to minimum, constant-rate traffic',
     minutes: 8,
     make: (rng) => {
       const minima = [int(rng, 1, 3), int(rng, 4, 6), int(rng, 7, 9)].map(

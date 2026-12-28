@@ -123,7 +123,7 @@ export function Shell() {
       </main>
       <footer className="mt-20 border-t border-line">
         <div className="mx-auto flex max-w-[1180px] flex-wrap justify-between gap-x-6 gap-y-1 px-4 py-6 text-[0.95rem] text-soft sm:px-6">
-          <span>Share the link. Keep the promise.</span>
+          <span>Room for One More</span>
           <span>Made by Elies</span>
         </div>
       </footer>

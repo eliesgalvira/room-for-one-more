@@ -70,7 +70,7 @@ export function SwitchFigure() {
   }
 
   return (
-    <Figure title="Send a frame, watch the table">
+    <Figure title="Switch MAC learning">
       <Canvas
         height={218}
         label={out === undefined ? 'Four hosts on one device.' : out.text}
@@ -190,7 +190,7 @@ export function SwitchFigure() {
       </Controls>
       <Actions>
         <Button primary onClick={send}>
-          Send the frame
+          Send frame
         </Button>
         <Button
           onClick={() => {
@@ -198,7 +198,7 @@ export function SwitchFigure() {
             setOut(undefined)
           }}
         >
-          Clear the table
+          Clear table
         </Button>
         <Button
           onClick={() => {
@@ -207,7 +207,7 @@ export function SwitchFigure() {
             setOut(undefined)
           }}
         >
-          Swap for a {device === 'hub' ? 'switch' : 'hub'}
+          Switch to {device === 'hub' ? 'switch' : 'hub'}
         </Button>
       </Actions>
       <p aria-live="polite" className="min-h-[3.2em] sm:min-h-[1.6em]">
@@ -261,7 +261,7 @@ export function TreeFigure() {
     [...(roles.get(t.id)?.values() ?? [])].includes('blocked'),
   )
   return (
-    <Figure title="Five links, one tree">
+    <Figure title="Spanning tree port roles">
       <Canvas
         height={256}
         label={`${roots.length > 1 ? 'Roots are switches' : 'Root is switch'} ${list(BRIDGES.filter((b) => isRoot(b.id)).map((b) => b.id))}. Blocked links: ${blocked.length === 0 ? 'none' : list(blocked.map((t) => t.id))}.`}
@@ -430,7 +430,7 @@ export function FrameFigure() {
     { name: 'Gap', bytes: 12, color: 'var(--edge)' },
   ]
   return (
-    <Figure title="From payload to wire">
+    <Figure title="Ethernet frame overhead">
       <Canvas height={56} label={`${String(wire)} bytes on the wire.`}>
         {(w) => {
           let at = 0
@@ -487,11 +487,11 @@ export function FrameFigure() {
       </Controls>
       <Readings
         items={[
-          { label: 'Frame, addresses to FCS', value: `${String(frame)} bytes` },
-          { label: 'Time on the wire', value: `${String(wire)} byte times` },
+          { label: 'Frame size', value: `${String(frame)} bytes` },
+          { label: 'Wire bytes', value: `${String(wire)} bytes` },
           { label: 'Efficiency', value: percent(payload / wire) },
           {
-            label: 'Payload rate at 1 Gbit/s',
+            label: 'Effective rate (1 Gbit/s)',
             value: `${fix((1000 * payload) / wire, 0)} Mbit/s`,
           },
         ]}
@@ -512,8 +512,8 @@ export function CollisionFigure() {
   const until = Math.max(send, back) * 1.12
   return (
     <Figure
-      title="Hear the collision or never know"
-      note="Signals travel at 200 m/µs. The far station starts just before the frame reaches it, which is the worst case. Repeaters would add delay."
+      title="Minimum frame size and collision detection"
+      note="Propagation speed is 200 m/µs. Worst case: the far station starts just before the frame arrives."
     >
       <Canvas
         height={226}
@@ -626,12 +626,12 @@ export function CollisionFigure() {
       <Readings
         items={[
           {
-            label: 'The sender',
-            value: heard ? 'hears the collision' : 'thinks all went well',
+            label: 'Collision detected',
+            value: heard ? 'Yes' : 'No (missed)',
             tone: heard ? 'ok' : 'bad',
           },
           {
-            label: 'Shortest safe frame here',
+            label: 'Minimum safe frame',
             value: `${trim(Math.ceil(need), 0)} bytes`,
           },
         ]}
@@ -665,7 +665,7 @@ export function VlanFigure() {
   const color = (v: number) => (v === VLAN.office ? 'var(--s1)' : 'var(--s2)')
   const heard = MEMBERS.filter(reaches).map((m) => m.name)
   return (
-    <Figure title="One broadcast, two networks on the same cables">
+    <Figure title="VLAN broadcast isolation">
       <Canvas
         height={204}
         label={`Broadcast from ${from} reaches ${heard.length === 0 ? 'nobody' : list(heard)}.`}
@@ -775,12 +775,8 @@ export function VlanFigure() {
       <Readings
         items={[
           {
-            label: 'Who receives it',
-            value: heard.length === 0 ? 'nobody' : list(heard),
-          },
-          {
-            label: 'To reach the other VLAN',
-            value: 'through a router',
+            label: 'Reached by broadcast',
+            value: heard.length === 0 ? 'None' : list(heard),
           },
         ]}
       />
@@ -823,9 +819,9 @@ export function ArpFigure() {
   const [where, setWhere] = useState<keyof typeof ARP>('remote')
   const { ask, hops } = ARP[where]
   return (
-    <Figure title="Which address does the PC ask for?">
+    <Figure title="ARP target and header addresses">
       <Segmented
-        label="192.168.1.10/24 sends a packet to"
+        label="Destination from 192.168.1.10/24"
         value={where}
         options={[
           { value: 'local', label: ARP.local.label },
@@ -894,8 +890,8 @@ export function InsideFigure() {
   const row = (i: number) => 34 + i * 48
   return (
     <Figure
-      title="Several inputs, one output"
-      note="Every port runs at 1 Gbit/s and every sender wants port 4. Each output queue holds 1000 kB."
+      title="Output queue congestion and PAUSE"
+      note="All ports run at 1 Gbit/s towards port 4; output queue capacity is 1000 kB."
     >
       <Canvas
         height={222}
@@ -1030,16 +1026,16 @@ export function InsideFigure() {
       </Canvas>
       <Controls>
         <Segmented
-          label="Hosts sending to port 4"
+          label="Senders to port 4"
           value={senders}
           options={[1, 2, 3].map((v) => ({ value: v, label: String(v) }))}
           onChange={setSenders}
         />
         <Segmented
-          label="When the queue is nearly full"
+          label="At 80% queue"
           value={pause ? 'pause' : 'drop'}
           options={[
-            { value: 'drop', label: 'Keep receiving' },
+            { value: 'drop', label: 'Drop overflow' },
             { value: 'pause', label: 'Send PAUSE' },
           ]}
           onChange={(v) => {
@@ -1047,7 +1043,7 @@ export function InsideFigure() {
           }}
         />
         <Slider
-          label="Time since they started"
+          label="Burst duration"
           value={ms}
           min={0}
           max={12}
@@ -1058,13 +1054,13 @@ export function InsideFigure() {
       <Readings
         items={[
           {
-            label: 'Arrives for port 4',
+            label: 'Ingress to port 4',
             value: `${String(holding ? 1 : senders)} Gbit/s`,
           },
-          { label: 'Leaves by port 4', value: '1 Gbit/s' },
-          { label: 'Waiting in the queue', value: `${trim(queued, 0)} kB` },
+          { label: 'Egress on port 4', value: '1 Gbit/s' },
+          { label: 'Queued', value: `${trim(queued, 0)} kB` },
           {
-            label: 'Lost so far',
+            label: 'Dropped',
             value: `${trim(lost, 0)} kB`,
             tone: lost > 0 ? 'bad' : 'ok',
           },

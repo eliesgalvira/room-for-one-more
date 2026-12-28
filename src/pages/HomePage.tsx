@@ -5,7 +5,7 @@ import { SeatFigure } from '@/figures/sdh.tsx'
 import { useTitle } from '@/lib/use-title.ts'
 
 export function HomePage() {
-  useTitle('Share the link. Keep the promise.')
+  useTitle('Network infrastructure')
   const widest = Math.max(...UNITS.map((u) => u.marks))
   return (
     <>
@@ -18,9 +18,9 @@ export function HomePage() {
               one more
             </h1>
             <p className="mt-6 max-w-[38rem] text-[1.3rem] leading-snug font-medium text-pretty sm:text-[1.5rem]">
-              One more home on the fibre, one more packet in the window, one
-              more station in the cell. Network infrastructure is the art of
-              saying yes, and knowing when to say no.
+              Interactive lessons, randomised drills, and timed mock finals on
+              network infrastructure: traffic policing, access networks, Wi-Fi,
+              rings, SDH, Ethernet, IP, and TCP.
             </p>
             <div className="mt-7 flex flex-wrap gap-2.5">
               <Link
@@ -40,8 +40,8 @@ export function HomePage() {
           <div className="text-ink [&>figure]:my-0">
             <SeatFigure
               small
-              title="Is there room for one more?"
-              note="An STM-1 carries circuits between cities. Think of a coach with 21 seats. A seat takes one VC-2, three VC-12 or four VC-11, never mixed. A VC-3 takes a whole row."
+              title="STM-1 container packing"
+              note="One STM-1 frame has 21 TUG-2 slots in three rows of seven. Each slot holds one VC-2, three VC-12, or four VC-11 without mixing. A VC-3 takes a full row."
             />
           </div>
         </div>
@@ -50,11 +50,11 @@ export function HomePage() {
       <div className="mx-auto max-w-[1180px] px-4 sm:px-6">
         <section className="mt-14">
           <h2 className="text-[2rem] sm:text-[2.4rem]">
-            Nine lessons, in the order the final pays
+            Nine lessons, ordered by exam weight
           </h2>
           <p className="mt-3 max-w-[42rem]">
-            The bars show the marks each topic took in ten past papers. Lessons
-            8 and 9 are for the labs.
+            Bar lengths show each topic&apos;s share of marks across ten past
+            finals. Lessons 8 and 9 are lab material.
           </p>
           <ol className="mt-6 border-t border-line">
             {UNITS.map((u) => (
@@ -68,10 +68,9 @@ export function HomePage() {
                   </span>
                   <span>
                     <span className="block font-sign text-[1.55rem] leading-tight font-semibold group-hover:underline">
-                      {u.question}
+                      {u.title}
                     </span>
                     <span className="mt-1 block text-[1rem] text-soft">
-                      <span className="font-semibold text-ink">{u.title}.</span>{' '}
                       {u.topics}
                     </span>
                   </span>
@@ -85,7 +84,7 @@ export function HomePage() {
                         }}
                       />
                     ) : null}
-                    {u.marks > 0 ? `${String(u.marks)} of 100` : 'labs only'}
+                    {u.marks > 0 ? `${String(u.marks)}%` : 'labs only'}
                   </span>
                 </Link>
               </li>

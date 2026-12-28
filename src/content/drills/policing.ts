@@ -42,10 +42,10 @@ function bucketTrace(
     const eq = tex`X' = ${tn(level)} - (${tn(s.t)} - ${tn(lct)}) = ${tn(s.found)}`
     const verdict =
       s.verdict === 'regular'
-        ? `Below 0, regular. The bucket restarts at $I = ${tn(increment)}$.`
+        ? `$X' < 0$, regular. Reset $X = I = ${tn(increment)}$, LCT $= ${tn(s.lct)}$.`
         : s.verdict === 'tolerated'
-          ? tex`Between 0 and $L = ${tn(limit)}$, tolerated. Now $X = ${tn(s.level)}$.`
-          : tex`Above $L = ${tn(limit)}$, discarded. $X$ and LCT stay as they were.`
+          ? tex`$0 \le X' \le L = ${tn(limit)}$, tolerated. Set $X = ${tn(s.level)}$, LCT $= ${tn(s.lct)}$.`
+          : tex`$X' > L = ${tn(limit)}$, discarded. $X$ and LCT stay unchanged.`
     lct = s.lct
     level = s.level
     return { do: `**${trim(s.t)} ms.** ${verdict}`, eq }
@@ -56,8 +56,8 @@ export const policingDrills: ReadonlyArray<Drill> = [
   {
     id: 'one-bucket',
     unit: '/policing',
-    title: 'One leaky bucket, seven packets',
-    asks: 'Increment, discarded packets, and when the next one is safe',
+    title: 'Single leaky bucket',
+    asks: 'Increment, discarded packets, next accepted and regular times',
     minutes: 10,
     make: (rng) => {
       const bytes = pick(rng, [500, 1000, 1500])
@@ -95,7 +95,7 @@ export const policingDrills: ReadonlyArray<Drill> = [
             check: exact(increment, 'ms'),
             solution: [
               {
-                do: 'The increment is the time one packet takes at the contracted rate.',
+                do: 'Divide packet size in bits by the contracted rate.',
                 eq: tex`I = \frac{${String(bytes)}\cdot 8}{${tn(rate, 3)}\cdot 10^6} = ${tn(increment)}\text{ ms}`,
               },
             ],
@@ -114,17 +114,17 @@ export const policingDrills: ReadonlyArray<Drill> = [
             check: exact(next.toleratedFrom, 'ms'),
             solution: [
               {
-                do: 'It is accepted as soon as the level it finds has drained to $L$.',
+                do: "Solve $X' = L$ using the last accepted packet.",
                 eq: tex`t = \text{LCT} + X - L = ${tn(last?.lct ?? 0)} + ${tn(last?.level ?? 0)} - ${tn(limit)} = ${tn(next.toleratedFrom)}\text{ ms}`,
               },
             ],
           },
           {
-            ask: 'After what time would it be a regular packet?',
+            ask: 'After what time would the next packet be regular?',
             check: exact(next.regularAfter, 'ms'),
             solution: [
               {
-                do: 'It is regular once the bucket is empty.',
+                do: "A packet is regular only when $X' < 0$, strictly after the bucket empties.",
                 eq: tex`t > \text{LCT} + X = ${tn(next.regularAfter)}\text{ ms}`,
               },
             ],
@@ -136,8 +136,8 @@ export const policingDrills: ReadonlyArray<Drill> = [
   {
     id: 'enough-tolerance',
     unit: '/policing',
-    title: 'How much tolerance would be enough?',
-    asks: 'Peak and mean, no tolerance at all, and the least that passes everyone',
+    title: 'Minimum tolerance to pass all packets',
+    asks: 'Peak and mean rate, strict policing, minimum tolerance L',
     minutes: 10,
     make: (rng) => {
       const { increment, times } = until(
@@ -175,23 +175,23 @@ export const policingDrills: ReadonlyArray<Drill> = [
             check: number(peakRate(packets) / 1000, 'Mbit/s'),
             solution: [
               {
-                do: 'The shortest gap between two packets sets it.',
+                do: 'Divide one packet by the shortest inter-arrival gap.',
                 eq: tex`\frac{8\text{ kbit}}{${tn(gap)}\text{ ms}} = ${tn(peakRate(packets) / 1000)}\text{ Mbit/s}`,
               },
             ],
           },
           {
-            ask: 'And the mean rate?',
+            ask: 'What is the mean rate?',
             check: number(meanRate(packets) / 1000, 'Mbit/s'),
             solution: [
               {
-                do: 'All packets but the last, over the whole time.',
+                do: 'Exclude the last packet and divide by the total duration.',
                 eq: tex`\frac{6\cdot 8}{${String(total)}} = ${tn(meanRate(packets) / 1000)}\text{ Mbit/s}`,
               },
             ],
           },
           {
-            ask: 'With a tolerance of zero, which packets are discarded?',
+            ask: 'With zero tolerance ($L = 0$), which packets are discarded?',
             check: {
               kind: 'multi',
               options: labels(times),
@@ -199,21 +199,21 @@ export const policingDrills: ReadonlyArray<Drill> = [
             },
             solution: [
               {
-                do: 'The increment first.',
+                do: 'Compute the increment $I$.',
                 eq: tex`I = \frac{8}{${tn(bits / 1000 / increment)}} = ${String(increment)}\text{ ms}`,
               },
               ...bucketTrace(times, increment, 0),
             ],
           },
           {
-            ask: 'What is the smallest tolerance that lets every packet through?',
+            ask: 'What is the smallest tolerance $L$ that accepts every packet?',
             check: exact(need, 'ms'),
             solution: [
               {
-                do: `Run the bucket again and accept them all. The levels found are ${list(open.map((s) => trim(s.found)))}.`,
+                do: `Trace the bucket accepting all packets unconditionally. The $X'$ values are ${list(open.map((s) => trim(s.found)))}.`,
               },
               {
-                do: `The highest is the answer, and here it belongs to the packet at ${String(worst?.t ?? 0)} ms.`,
+                do: `Take the maximum $X'$, reached by the packet at ${String(worst?.t ?? 0)} ms.`,
                 eq: tex`L = \max X' = ${tn(need)}\text{ ms}`,
               },
             ],
@@ -225,8 +225,8 @@ export const policingDrills: ReadonlyArray<Drill> = [
   {
     id: 'two-buckets',
     unit: '/policing',
-    title: 'Peak and sustained rate together',
-    asks: 'Two increments, the packets that pass both, the next safe time',
+    title: 'Dual leaky bucket (peak and sustained)',
+    asks: 'Two increments, combined verdicts, next accepted arrival',
     minutes: 15,
     make: (rng) => {
       const kbit = 12
@@ -276,48 +276,48 @@ export const policingDrills: ReadonlyArray<Drill> = [
         ],
         parts: [
           {
-            ask: 'Increment of the peak-rate bucket?',
+            ask: 'What is the peak-bucket increment $I_p$?',
             check: exact(p.a, 'ms'),
             solution: [
               {
-                do: 'One packet at the peak rate.',
+                do: 'Divide 12 000 bits by the peak rate.',
                 eq: tex`I_p = \frac{12\,000}{${tn(kbit / p.a)}\cdot10^6} = ${tn(p.a)}\text{ ms}`,
               },
             ],
           },
           {
-            ask: 'Increment of the sustained-rate bucket?',
+            ask: 'What is the sustained-bucket increment $I_s$?',
             check: exact(p.b, 'ms'),
             solution: [
               {
-                do: 'The same packet at the sustained rate.',
+                do: 'Divide 12 000 bits by the sustained rate.',
                 eq: tex`I_s = \frac{12\,000}{${tn(kbit / p.b)}\cdot10^6} = ${tn(p.b)}\text{ ms}`,
               },
             ],
           },
           {
-            ask: 'Which packets does the network discard?',
+            ask: 'Which packets are discarded?',
             check: {
               kind: 'multi',
               options: labels(p.times),
               correct: both.flatMap((s, i) => (s.pass ? [] : [i])),
             },
             solution: [
-              { do: 'Run the **peak-rate** bucket on its own.' },
+              { do: 'Trace the **peak-rate** bucket independently.' },
               ...bucketTrace(p.times, p.a, p.la),
-              { do: 'Now the **sustained-rate** bucket, also on its own.' },
+              { do: 'Trace the **sustained-rate** bucket independently.' },
               ...bucketTrace(p.times, p.b, p.lb),
               {
-                do: `Keep what passes both: ${list(both.filter((s) => s.pass).map((s) => s.t))} ms.`,
+                do: `Packets accepted by both buckets: ${list(both.filter((s) => s.pass).map((s) => s.t))} ms.`,
               },
             ],
           },
           {
-            ask: 'Earliest time at which one more packet would be accepted?',
+            ask: 'What is the earliest time the next packet would be accepted?',
             check: exact(from, 'ms'),
             solution: [
               {
-                do: `The peak bucket accepts from ${trim(nx.toleratedFrom)} ms, the sustained one from ${trim(ny.toleratedFrom)} ms. The later of the two decides.`,
+                do: `The peak bucket accepts from ${trim(nx.toleratedFrom)} ms and the sustained bucket from ${trim(ny.toleratedFrom)} ms. Both must accept, so take the later time.`,
                 eq: tex`t = \max(${tn(nx.toleratedFrom)},\ ${tn(ny.toleratedFrom)}) = ${tn(from)}\text{ ms}`,
               },
             ],
@@ -329,8 +329,8 @@ export const policingDrills: ReadonlyArray<Drill> = [
   {
     id: 'jumping-window',
     unit: '/policing',
-    title: 'A jumping window with debt',
-    asks: 'Rate, fate of each packet, debt carried forward',
+    title: 'Jumping window with debt',
+    asks: 'Contracted rate, verdicts, debt carried forward',
     minutes: 9,
     make: (rng) => {
       const make = () => {
@@ -355,7 +355,7 @@ export const policingDrills: ReadonlyArray<Drill> = [
       const k = indebted?.window ?? 1
       return {
         statement: [
-          `A jumping window of ${String(p.length)} ms starts at 0. Each window has a quota of ${String(p.quota)} bits and a tolerance of ${String(p.tolerance)} bits. Bits accepted above the quota are charged to the next window. A discarded packet is charged to nobody.`,
+          `A jumping window of ${String(p.length)} ms starts at 0. Each window has a quota of ${String(p.quota)} bits and a tolerance of ${String(p.tolerance)} bits. Accepted bits above the quota carry over as debt to the next window. Discarded packets add no debt.`,
         ],
         table: {
           caption: 'Arrivals',
@@ -368,7 +368,7 @@ export const policingDrills: ReadonlyArray<Drill> = [
             check: exact(p.quota / p.length, 'kbit/s'),
             solution: [
               {
-                do: 'One quota per window.',
+                do: 'Divide the quota by the window length.',
                 eq: tex`r = \frac{${String(p.quota)}}{${String(p.length)}\text{ ms}} = ${tn(p.quota / p.length)}\text{ kbit/s}`,
               },
             ],
@@ -396,7 +396,7 @@ export const policingDrills: ReadonlyArray<Drill> = [
             check: exact(indebted?.debt ?? 0, 'bits'),
             solution: [
               {
-                do: 'What the previous window accepted, minus its quota.',
+                do: 'Subtract the quota from the bits accepted in the previous window.',
                 eq: tex`${String((indebted?.debt ?? 0) + p.quota)} - ${String(p.quota)} = ${String(indebted?.debt ?? 0)}\text{ bits}`,
               },
             ],
@@ -408,8 +408,8 @@ export const policingDrills: ReadonlyArray<Drill> = [
   {
     id: 'token-bucket',
     unit: '/policing',
-    title: 'Token bucket',
-    asks: 'Which packets find enough tokens',
+    title: 'Token bucket policer',
+    asks: 'Discarded packets and remaining tokens',
     minutes: 7,
     make: (rng) => {
       const p = until(
@@ -465,8 +465,8 @@ export const policingDrills: ReadonlyArray<Drill> = [
   {
     id: 'shaping',
     unit: '/policing',
-    title: 'Wait instead of dropping',
-    asks: 'A token bucket as a shaper: departure times and delays',
+    title: 'Token bucket shaper',
+    asks: 'Departure times, maximum delay, maximum packet size',
     minutes: 9,
     make: (rng) => {
       const p = until(
@@ -526,21 +526,21 @@ export const policingDrills: ReadonlyArray<Drill> = [
             }),
           },
           {
-            ask: 'What is the longest wait of any packet?',
+            ask: 'What is the maximum queueing delay?',
             check: exact(longest, 'ms'),
             solution: [
               {
-                do: 'Departure minus arrival, the largest of all.',
+                do: 'Take the largest difference between departure and arrival.',
                 eq: tex`${tn(slowest?.leaves ?? 0)} - ${tn(slowest?.t ?? 0)} = ${tn(longest)}\text{ ms}`,
               },
             ],
           },
           {
-            ask: `What is the largest packet this shaper can ever send?`,
+            ask: `What is the largest packet this shaper can send?`,
             check: exact(p.depth, 'bytes'),
             solution: [
               {
-                do: 'The bucket never holds more than its depth, so a larger packet would wait for ever.',
+                do: 'The bucket never holds more than its depth $b$, so any larger packet can never accumulate enough tokens.',
               },
             ],
           },
@@ -551,8 +551,8 @@ export const policingDrills: ReadonlyArray<Drill> = [
   {
     id: 'committed-burst',
     unit: '/policing',
-    title: 'Committed, marked, dropped',
-    asks: 'Bc, Be, and what happens to a long burst',
+    title: 'Committed and excess burst',
+    asks: 'Bc, Be, committed, marked, and dropped frames',
     minutes: 9,
     make: (rng) => {
       const p = until(
@@ -585,41 +585,41 @@ export const policingDrills: ReadonlyArray<Drill> = [
         ],
         parts: [
           {
-            ask: 'Committed burst $B_c$?',
+            ask: 'What is the committed burst $B_c$?',
             check: exact(bc, 'kbit'),
             solution: [
               {
-                do: 'Committed rate times the interval.',
+                do: 'Multiply CIR by $T_c$.',
                 eq: tex`B_c = ${String(p.cir)}\cdot ${String(p.tc)} = ${String(bc)}\text{ kbit}`,
               },
             ],
           },
           {
-            ask: 'Excess burst $B_e$?',
+            ask: 'What is the excess burst $B_e$?',
             check: exact(be, 'kbit'),
             solution: [
               {
-                do: 'Excess rate times the interval.',
+                do: 'Multiply EIR by $T_c$.',
                 eq: tex`B_e = ${String(p.eir)}\cdot ${String(p.tc)} = ${String(be)}\text{ kbit}`,
               },
             ],
           },
           {
-            ask: 'How many frames are inside the committed burst?',
+            ask: 'How many frames fit inside the committed burst?',
             check: number(committed, 'frames', 0),
             solution: [
               {
-                do: 'Whole frames under $B_c$.',
+                do: 'Count whole frames up to $B_c$.',
                 eq: tex`\left\lfloor \frac{${String(bc)}}{${tn(kbit)}} \right\rfloor = ${String(committed)}`,
               },
             ],
           },
           {
-            ask: 'How many are marked discard-eligible?',
+            ask: 'How many frames are marked discard-eligible?',
             check: number(marked, 'frames', 0),
             solution: [
               {
-                do: 'Whole frames under $B_c + B_e$, minus the committed ones.',
+                do: 'Count whole frames up to $B_c + B_e$ and subtract the committed ones.',
                 eq: tex`\left\lfloor \frac{${String(bc + be)}}{${tn(kbit)}} \right\rfloor - ${String(committed)} = ${String(marked)}`,
               },
             ],
@@ -629,7 +629,7 @@ export const policingDrills: ReadonlyArray<Drill> = [
             check: number(((committed + marked) * kbit) / p.line, 'ms'),
             solution: [
               {
-                do: `${String(committed + marked)} frames go before it, each lasting ${trim(kbit / p.line, 3)} ms on the line.`,
+                do: `${String(committed + marked)} frames precede it, each taking ${trim(kbit / p.line, 3)} ms at the access-line rate.`,
                 eq: tex`${String(committed + marked)}\cdot\frac{${tn(kbit)}}{${String(p.line)}} = ${tn(((committed + marked) * kbit) / p.line, 3)}\text{ ms}`,
               },
             ],
@@ -641,8 +641,8 @@ export const policingDrills: ReadonlyArray<Drill> = [
   {
     id: 'admission',
     unit: '/policing',
-    title: 'How many flows do we admit?',
-    asks: 'Peak, mean, multiplexing gain, admission control',
+    title: 'Multiplexing gain and admission control',
+    asks: 'Peak rate, mean rate, multiplexing gain, CAC limits',
     minutes: 9,
     make: (rng) => {
       const link = pick(rng, [155, 622, 1000])
@@ -663,51 +663,51 @@ export const policingDrills: ReadonlyArray<Drill> = [
         ],
         parts: [
           {
-            ask: 'Peak rate of one camera?',
+            ask: 'What is the peak rate of one camera?',
             check: number(peak, 'Mbit/s'),
             solution: [
               {
-                do: 'The whole picture in the time it is sending.',
+                do: 'Divide the frame size by the active sending interval.',
                 eq: tex`\frac{${String(burst)}}{${String(on)}} = ${tn(peak)}\text{ Mbit/s}`,
               },
             ],
           },
           {
-            ask: 'Mean rate of one camera?',
+            ask: 'What is the mean rate of one camera?',
             check: number(mean, 'Mbit/s'),
             solution: [
               {
-                do: 'The same picture over the whole period.',
+                do: 'Divide the frame size by the full period.',
                 eq: tex`\frac{${String(burst)}}{${String(period)}} = ${tn(mean, 3)}\text{ Mbit/s}`,
               },
             ],
           },
           {
-            ask: `Multiplexing gain for ${String(count)} cameras and ${String(count)} gateways?`,
+            ask: `What is the multiplexing gain for ${String(count)} cameras and ${String(count)} gateways?`,
             check: number(gain, ''),
             solution: [
               {
-                do: 'Sum of peaks over sum of means.',
+                do: 'Divide the sum of peak rates by the sum of mean rates.',
                 eq: tex`G = \frac{${String(count)}(${tn(peak)} + ${String(other.peak)})}{${String(count)}(${tn(mean, 3)} + ${String(other.mean)})} = ${tn(gain)}`,
               },
             ],
           },
           {
-            ask: 'How many cameras fit alone if admission counts peak rates?',
+            ask: 'How many cameras fit alone under peak-rate admission?',
             check: number(byPeak, 'cameras', 0),
             solution: [
               {
-                do: 'No loss is possible, whatever the cameras do.',
+                do: 'Divide link capacity by the peak rate and round down. No loss can occur.',
                 eq: tex`\left\lfloor \frac{${String(link)}\cdot ${String(on)}}{${String(burst)}} \right\rfloor = ${String(byPeak)}`,
               },
             ],
           },
           {
-            ask: 'And if it counts mean rates?',
+            ask: 'How many fit under mean-rate admission?',
             check: number(byMean, 'cameras', 0),
             solution: [
               {
-                do: 'Keep the fraction until the end, since a rounded mean can change the count. More cameras fit, at the price of queues and loss when their bursts coincide.',
+                do: 'Keep the exact fraction until the end so rounding does not shift the integer count. More cameras fit, with queues and possible loss when bursts overlap.',
                 eq: tex`\left\lfloor \frac{${String(link)}\cdot ${String(period)}}{${String(burst)}} \right\rfloor = ${String(byMean)}`,
               },
             ],

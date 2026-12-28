@@ -81,8 +81,8 @@ export const sdhDrills: ReadonlyArray<Drill> = [
   {
     id: 'free-places',
     unit: '/sdh',
-    title: 'What still fits in this STM-1?',
-    asks: 'TUG-2 in use, free VC-12, utilisation',
+    title: 'Remaining capacity in an STM-1',
+    asks: 'Used TUG-2 slots, free VC-12 capacity, utilisation',
     minutes: 7,
     make: (rng) => {
       const load = until(
@@ -133,15 +133,15 @@ export const sdhDrills: ReadonlyArray<Drill> = [
             ],
           },
           {
-            ask: 'What is the utilisation now, before adding anything? Use the rates of the table.',
+            ask: 'What is the current utilisation using the container rates in the table?',
             check: number(utilisation(load, 1) * 100, '%'),
             solution: [
               {
-                do: 'Add up the tributary rates.',
+                do: 'Sum the container tributary rates.',
                 eq: tex`${sum(load)} = ${tn(carriedMbps(load), 3)}\text{ Mbit/s}`,
               },
               {
-                do: 'Divide by the line rate.',
+                do: 'Divide by the STM-1 line rate.',
                 eq: tex`\frac{${tn(carriedMbps(load), 3)}}{155.52} = ${tn(utilisation(load, 1) * 100)}\%`,
               },
             ],
@@ -153,8 +153,8 @@ export const sdhDrills: ReadonlyArray<Drill> = [
   {
     id: 'dimension-link',
     unit: '/sdh',
-    title: 'Dimensioning a link',
-    asks: 'Container for each demand, STM-1 count, utilisation both ways',
+    title: 'Dimensioning an SDH link',
+    asks: 'Container mapping, STM-1 count, both utilisation readings',
     minutes: 10,
     make: (rng) => {
       const load = until(
@@ -239,11 +239,11 @@ export const sdhDrills: ReadonlyArray<Drill> = [
             ],
           },
           {
-            ask: 'And counting only the rates the customers asked for?',
+            ask: 'What is the utilisation using only the requested customer rates?',
             check: number((asked / (p.stm1 * STM1_MBPS)) * 100, '%'),
             solution: [
               {
-                do: 'The rates of the table, not of the containers.',
+                do: 'Use the requested circuit rates from the demand table.',
                 eq: tex`${String(load['VC-11'])}\cdot ${String(user.a)} + ${String(load['VC-12'])}\cdot ${String(user.b)} + ${String(load['VC-2'])}\cdot ${String(user.c)} + ${String(load['VC-3'])}\cdot ${String(user.d)} = ${tn(asked)}\text{ Mbit/s}`,
               },
               {
@@ -259,8 +259,8 @@ export const sdhDrills: ReadonlyArray<Drill> = [
   {
     id: 'end-to-end',
     unit: '/sdh',
-    title: 'A circuit across two links',
-    asks: 'Free places on each link, and end to end',
+    title: 'End-to-end capacity across two links',
+    asks: 'Free VC-12 on each link and end-to-end limit',
     minutes: 8,
     make: (rng) => {
       const p = until(
@@ -345,8 +345,8 @@ export const sdhDrills: ReadonlyArray<Drill> = [
   {
     id: 'both-directions',
     unit: '/sdh',
-    title: 'One way, then both ways',
-    asks: 'STM-1 per link and direction, and with mirrored demands',
+    title: 'Directional and symmetric SDH demands',
+    asks: 'STM-1 per fibre direction, then with mirrored demands',
     minutes: 11,
     make: (rng) => {
       const demand = (): Load => ({
@@ -444,8 +444,8 @@ export const sdhDrills: ReadonlyArray<Drill> = [
   {
     id: 'best-mix',
     unit: '/sdh',
-    title: 'More demand than room',
-    asks: 'Which circuits to keep so that the frame earns the most',
+    title: 'Optimal circuit mix in one STM-1',
+    asks: 'Selecting circuits to maximise carried rate',
     minutes: 11,
     make: (rng) => {
       const demand = until(
@@ -534,11 +534,11 @@ export const sdhDrills: ReadonlyArray<Drill> = [
   {
     id: 'sdh-theory',
     unit: '/sdh',
-    title: 'SDH in words',
+    title: 'SDH concepts',
     asks: 'Four short questions drawn from six',
     minutes: 5,
     make: (rng) => ({
-      statement: ['Choose one answer for each.'],
+      statement: [],
       parts: sample(rng, theory(rng), 4),
     }),
   },

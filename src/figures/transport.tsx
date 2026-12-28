@@ -33,8 +33,8 @@ export function WindowTimeFigure() {
   const use = windowUtilisation(path, window)
   return (
     <Figure
-      title="The pipe is empty while you wait"
-      note="Segments of 1250 bytes at 10 Mbit/s take 1 ms each. Time runs down the page."
+      title="Sliding window and link utilisation"
+      note="1250-byte segments on a 10 Mbit/s link (1 ms serialisation each). Time runs downward."
     >
       <Canvas
         height={330}
@@ -116,7 +116,7 @@ export function WindowTimeFigure() {
           onChange={setWindow}
         />
         <Slider
-          label="Propagation there and back"
+          label="Propagation RTT"
           value={rtt}
           min={2}
           max={20}
@@ -126,10 +126,10 @@ export function WindowTimeFigure() {
       </Controls>
       <Readings
         items={[
-          { label: 'Link busy', value: percent(use, 0) },
+          { label: 'Utilisation', value: percent(use, 0) },
           { label: 'Throughput', value: `${fix(use * 10, 2)} Mbit/s` },
           {
-            label: 'Window that fills the link',
+            label: 'Window to fill link',
             value: `${String(windowToFill(path))} segments`,
           },
         ]}
@@ -149,7 +149,7 @@ export function AckFigure() {
   const acks = cumulativeAcks(arrivals)
   const duplicates = acks.filter((a, i) => i > 0 && a === acks[i - 1]).length
   return (
-    <Figure title="The receiver keeps asking for the hole">
+    <Figure title="Cumulative ACKs after a lost segment">
       <Canvas
         height={138}
         label={`Segment ${String(lost)} is lost. ACK numbers are ${acks.join(', ')}.`}
@@ -234,8 +234,8 @@ export function AckFigure() {
         items={[
           { label: 'Duplicate ACKs', value: String(duplicates) },
           {
-            label: 'The sender learns by',
-            value: duplicates >= 3 ? 'fast retransmit' : 'timeout',
+            label: 'Loss detected by',
+            value: duplicates >= 3 ? 'Fast retransmit' : 'Timeout',
           },
         ]}
       />
@@ -258,8 +258,8 @@ export function CwndFigure() {
   const limited = trace.filter((p) => p.cwnd > rwnd).map((p) => p.round)
   return (
     <Figure
-      title="Probe, lose, back off"
-      note="Reno, one bar per round trip, first threshold 16 segments. Press a bar to add or remove a loss."
+      title="TCP Reno congestion window"
+      note="Initial ssthresh = 16 segments. Click any round bar or number to toggle a loss."
     >
       <Canvas
         height={270}
@@ -378,16 +378,16 @@ export function CwndFigure() {
       />
       <Controls>
         <Segmented
-          label="Next loss is noticed by"
+          label="Loss type to toggle"
           value={kind}
           options={[
-            { value: 'duplicate ACKs', label: 'Three duplicate ACKs' },
+            { value: 'duplicate ACKs', label: '3 duplicate ACKs' },
             { value: 'timeout', label: 'Timeout' },
           ]}
           onChange={setKind}
         />
         <Slider
-          label="Receiver window"
+          label="Receiver window (rwnd)"
           value={rwnd}
           min={4}
           max={28}
@@ -396,7 +396,7 @@ export function CwndFigure() {
         />
         <fieldset className="sm:col-span-2">
           <legend className="mb-1.5 text-[0.95rem]">
-            Lose a segment in round
+            Toggle loss in round
           </legend>
           <div className="flex flex-wrap gap-1">
             {trace.map((p) => (
@@ -422,12 +422,12 @@ export function CwndFigure() {
       <Readings
         items={[
           {
-            label: 'Threshold after the last loss',
+            label: 'Final ssthresh',
             value: `${String(states.at(-1)?.ssthresh ?? 0)} segments`,
           },
           {
-            label: 'Rounds held back by the receiver',
-            value: limited.length === 0 ? 'none' : list(limited),
+            label: 'Receiver-limited rounds',
+            value: limited.length === 0 ? 'None' : list(limited),
           },
         ]}
       />

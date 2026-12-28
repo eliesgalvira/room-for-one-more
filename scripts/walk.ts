@@ -112,13 +112,18 @@ async function play(page: Page, where: string) {
       }
     }
   }
-  const buttons = page.locator('main button:enabled')
+  const buttons = page.locator('main button:enabled:visible')
   for (let i = 0; i < Math.min(await buttons.count(), 160); i += 1) {
-    const name = (await buttons.nth(i).textContent())?.trim() ?? ''
+    const btn = buttons.nth(i)
+    const name = (await btn.textContent())?.trim() ?? ''
     if (/^(Same problem|Go to paper|Repeat|Hand it in)/.test(name)) continue
-    await buttons.nth(i).click()
+    const controls = await btn.getAttribute('aria-controls')
+    await btn.click()
     for (const issue of await layout(page)) {
       report(`${where} after "${name}"`, issue)
+    }
+    if (controls === 'lesson-toc-popover') {
+      await btn.click()
     }
   }
 }

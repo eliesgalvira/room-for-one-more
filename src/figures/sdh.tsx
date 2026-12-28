@@ -185,7 +185,7 @@ export function SeatFigure({
               setLoad(EMPTY_LOAD)
             }}
           >
-            Empty the frame
+            Clear frame
           </Button>
         </div>
       </Actions>
@@ -223,8 +223,8 @@ export function FrameMapFigure() {
   const bytes = a.columns * a.rows
   return (
     <Figure
-      title="One STM-1 frame, 125 µs"
-      note="The overhead columns are drawn wider than scale. A real frame has 9 of them beside 261."
+      title="STM-1 frame structure (125 µs)"
+      note="Overhead columns are enlarged for readability; an actual frame has 9 overhead columns beside 261 payload columns."
     >
       <Canvas
         height={222}
@@ -333,7 +333,7 @@ export function FrameMapFigure() {
         }}
       </Canvas>
       <Segmented
-        label="Part of the frame"
+        label="Region"
         value={area}
         options={[
           { value: 'rsoh', label: 'RSOH' },
@@ -346,10 +346,10 @@ export function FrameMapFigure() {
       />
       <Readings
         items={[
-          { label: 'Selected', value: a.name },
-          { label: 'Bytes per frame', value: String(bytes) },
+          { label: 'Region', value: a.name },
+          { label: 'Bytes / frame', value: String(bytes) },
           {
-            label: 'Bytes × 8 / 125 µs',
+            label: 'Bit rate',
             value: `${fix((bytes * 8) / 125, 2)} Mbit/s`,
           },
         ]}

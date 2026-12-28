@@ -45,7 +45,7 @@ export function RateFigure() {
   const mean = meanRate(packets)
   const top = 12
   return (
-    <Figure title="Same bits, different gaps">
+    <Figure title="Peak and mean rate">
       <Canvas
         height={230}
         label={`Rate over time. Peak ${trim(peak / 1000)} Mbit/s, mean ${trim(mean / 1000)} Mbit/s.`}
@@ -111,7 +111,7 @@ export function RateFigure() {
       <Legend
         items={[
           {
-            label: 'rate between two packet starts, Mbit/s',
+            label: 'interval rate (Mbit/s)',
             color: 'var(--s1)',
           },
           { label: 'peak', color: 'var(--s2)' },
@@ -120,7 +120,7 @@ export function RateFigure() {
       />
       <Controls>
         <Slider
-          label="Third packet starts at"
+          label="3rd packet arrival"
           value={move}
           min={4.5}
           max={8}
@@ -133,7 +133,7 @@ export function RateFigure() {
         items={[
           { label: 'Peak rate', value: `${trim(peak / 1000)} Mbit/s` },
           { label: 'Mean rate', value: `${trim(mean / 1000)} Mbit/s` },
-          { label: 'Peak over mean', value: trim(peak / mean) },
+          { label: 'Peak / mean', value: trim(peak / mean) },
         ]}
       />
     </Figure>
@@ -361,23 +361,17 @@ export function BucketFigure({ dual = false }: { readonly dual?: boolean }) {
   const from = Math.max(next.toleratedFrom, others?.toleratedFrom ?? 0)
   const after = Math.max(next.regularAfter, others?.regularAfter ?? 0)
   return (
-    <Figure
-      title={
-        dual
-          ? 'Two buckets, one packet stream'
-          : 'The bucket judges each packet'
-      }
-    >
+    <Figure title={dual ? 'Dual leaky bucket' : 'Single leaky bucket'}>
       <VerdictLegend />
       <BucketPlot
-        name={dual ? "Peak-rate bucket, X' in ms" : "Bucket level X' in ms"}
+        name={dual ? "Peak bucket, X' (ms)" : "Bucket level, X' (ms)"}
         steps={steps}
         params={peak}
         until={until}
       />
       {second === undefined ? null : (
         <BucketPlot
-          name="Sustained-rate bucket, X' in ms"
+          name="Sustained bucket, X' (ms)"
           steps={second}
           params={slow}
           until={until}
@@ -390,9 +384,7 @@ export function BucketFigure({ dual = false }: { readonly dual?: boolean }) {
             setShown(shown >= times.length ? 1 : shown + 1)
           }}
         >
-          {shown >= times.length
-            ? 'Replay from the first packet'
-            : 'Next packet'}
+          {shown >= times.length ? 'Replay' : 'Next packet'}
         </Button>
         {shown < times.length ? (
           <Button
@@ -462,7 +454,7 @@ export function BucketFigure({ dual = false }: { readonly dual?: boolean }) {
       <Readings
         items={[
           {
-            label: 'Next packet accepted from',
+            label: 'Next accepted from',
             value: `${trim(from, 6)} ms`,
             tone: 'tol',
           },
@@ -496,8 +488,8 @@ export function WindowFigure() {
   const top = 14
   return (
     <Figure
-      title="A quota per window, and a debt"
-      note="Packets arrive at 2, 7, 12, 16, 22 and 41 ms. Windows last 10 ms and sizes are in kbit."
+      title="Jumping window"
+      note="Arrivals at 2, 7, 12, 16, 22, and 41 ms; 10 ms windows; sizes in kbit."
     >
       <Legend
         items={[
@@ -505,7 +497,7 @@ export function WindowFigure() {
           { label: 'tolerated', color: 'var(--tol)' },
           { label: 'discarded', color: 'var(--bad)', outline: 'solid' },
           {
-            label: 'debt from the window before',
+            label: 'carried debt',
             color: 'var(--edge)',
             outline: 'dashed',
           },
@@ -699,16 +691,16 @@ export function TokenFigure() {
   const delay = Math.max(0, ...steps.map((s) => s.at - s.t))
   return (
     <Figure
-      title="Tokens are saved-up permission"
-      note="Seven packets of 1500 bytes arrive at 0, 1, 2, 3, 4, 12 and 13 ms. Tokens are counted in kilobytes."
+      title="Token bucket"
+      note="Seven 1500-byte packets arriving at 0, 1, 2, 3, 4, 12, and 13 ms. Tokens in kB."
     >
       <ul className="flex flex-wrap gap-x-5 gap-y-1 text-[0.95rem]">
         <li>
-          <VerdictLabel verdict="regular" name="Leaves at once" />
+          <VerdictLabel verdict="regular" name="Sent immediately" />
         </li>
         <li>
           {waits ? (
-            <VerdictLabel verdict="tolerated" name="Leaves after waiting" />
+            <VerdictLabel verdict="tolerated" name="Sent after waiting" />
           ) : (
             <VerdictLabel verdict="discarded" />
           )}
@@ -809,11 +801,11 @@ export function TokenFigure() {
           onChange={setDepth}
         />
         <Segmented
-          label="A packet short of tokens"
+          label="When short of tokens"
           value={waits ? 'waits' : 'dropped'}
           options={[
-            { value: 'dropped', label: 'Is discarded' },
-            { value: 'waits', label: 'Waits its turn' },
+            { value: 'dropped', label: 'Discard (policer)' },
+            { value: 'waits', label: 'Queue (shaper)' },
           ]}
           onChange={(v) => {
             setWaits(v === 'waits')
@@ -823,16 +815,16 @@ export function TokenFigure() {
       <Readings
         items={[
           waits
-            ? { label: 'Longest wait', value: `${trim(delay)} ms` }
+            ? { label: 'Max delay', value: `${trim(delay)} ms` }
             : {
                 label: 'Accepted',
-                value: `${String(steps.filter((s) => s.pass).length)} of 7 packets`,
+                value: `${String(steps.filter((s) => s.pass).length)} of 7`,
               },
           ...(waits
-            ? [{ label: 'Last one leaves at', value: `${trim(lastOut)} ms` }]
+            ? [{ label: 'Last departure', value: `${trim(lastOut)} ms` }]
             : []),
           {
-            label: 'Longest burst at once',
+            label: 'Max burst',
             value: plural(Math.floor(depth / 1.5 + 1e-9), 'packet'),
           },
         ]}
@@ -861,7 +853,10 @@ export function BurstFigure() {
   const count = (k: keyof typeof names) =>
     classes.filter((c) => c.result === k).length
   return (
-    <Figure title="One burst climbing at line rate">
+    <Figure
+      title="Committed and excess burst"
+      note="10 Mbit/s access line, Tc = 6 ms, Be = 12 kbit."
+    >
       <Canvas
         height={260}
         label={`${String(count('committed'))} frames committed, ${String(count('marked'))} marked, ${String(count('dropped'))} dropped.`}

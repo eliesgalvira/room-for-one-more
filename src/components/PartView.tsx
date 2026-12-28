@@ -154,8 +154,8 @@ export function PartView({
                   <legend className="sr-only">Points in a full answer</legend>
                   <p className="font-semibold">
                     {answered(part, answer)
-                      ? 'Tick what your answer said'
-                      : 'No answer. A full one says'}
+                      ? 'Tick the points your answer covered'
+                      : 'No answer. Expected points'}
                   </p>
                   {check.points.map((point, i) => (
                     <label
@@ -184,12 +184,12 @@ export function PartView({
                       className={`mr-2 font-semibold ${score === 1 ? 'text-ok' : 'text-bad'}`}
                     >
                       {score === 1
-                        ? 'Right.'
+                        ? 'Correct.'
                         : score > 0
-                          ? 'One mistake.'
+                          ? 'Partially correct.'
                           : answered(part, answer)
-                            ? 'Not quite.'
-                            : 'No answer.'}
+                            ? 'Incorrect.'
+                            : 'Unanswered.'}
                     </span>
                     <strong className="num font-semibold">
                       {correctText(part)}

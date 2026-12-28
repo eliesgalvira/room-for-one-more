@@ -77,22 +77,22 @@ function exchangeSteps(x: Exchange): Array<SolutionStep> {
         2 * x.timing.sifs
       : 0
   return [
-    { do: 'DIFS and the mean backoff.', eq: waitEq(x.timing) },
+    { do: 'DIFS plus mean backoff.', eq: waitEq(x.timing) },
     {
-      do: `The data frame carries ${String(x.payload)} + 28 + 8 bytes.`,
+      do: `Data frame payload plus headers: ${String(x.payload)} + 28 + 8 bytes.`,
       eq: frameEq('data', dataBytes(x.payload), x.data),
     },
-    { do: 'The ACK.', eq: frameEq('ACK', ACK_BYTES, x.ack) },
+    { do: 'ACK duration (14 bytes).', eq: frameEq('ACK', ACK_BYTES, x.ack) },
     ...(x.rts === true
       ? [
           {
-            do: 'RTS and CTS at the control rate, each followed by SIFS.',
+            do: 'RTS (20 B) and CTS (14 B) at the control rate, each followed by SIFS.',
             eq: tex`\begin{aligned} T_{\text{RTS}} &= ${tn(frameUs(RTS_BYTES, x.control))} \\ T_{\text{CTS}} &= ${tn(frameUs(CTS_BYTES, x.control))} \end{aligned}`,
           },
         ]
       : []),
     {
-      do: 'Add them up.',
+      do: 'Sum all components.',
       eq: tex`${tn(wait)} + ${reserve > 0 ? tex`${tn(reserve)} + ` : ''}${tn(data)} + ${String(x.timing.sifs)} + ${tn(ack)} = ${tn(totalUs(exchange(x)))}\ \mu\text{s}`,
     },
   ]
@@ -105,8 +105,8 @@ export const airtimeDrills: ReadonlyArray<Drill> = [
   {
     id: 'one-exchange',
     unit: '/airtime',
-    title: 'Time one packet',
-    asks: 'Data frame, whole exchange, throughput, occupancy',
+    title: 'Single 802.11g exchange',
+    asks: 'Data frame duration, exchange time, throughput, occupancy',
     minutes: 9,
     make: (rng) => {
       const payload = pick(rng, [400, 600, 700, 1100, 1200, 1300, 1400])
@@ -163,8 +163,8 @@ export const airtimeDrills: ReadonlyArray<Drill> = [
   {
     id: 'mixed-cell',
     unit: '/airtime',
-    title: 'Old and new in one cell',
-    asks: 'Two exchange times, equal throughput, unequal air',
+    title: 'Mixed 802.11b/g cell',
+    asks: 'Exchange times, equal throughput, channel time share',
     minutes: 12,
     make: (rng) => {
       const payload = pick(rng, [600, 700, 1100, 1200, 1300, 1400])
@@ -218,8 +218,8 @@ export const airtimeDrills: ReadonlyArray<Drill> = [
   {
     id: 'reservation',
     unit: '/airtime',
-    title: 'The price of RTS/CTS',
-    asks: 'Exchange with reservation, and what a collision costs',
+    title: 'RTS/CTS overhead',
+    asks: 'RTS duration, full exchange time, throughput cost',
     minutes: 9,
     make: (rng) => {
       const payload = pick(rng, [300, 600, 700, 1100, 1400])
@@ -271,8 +271,8 @@ export const airtimeDrills: ReadonlyArray<Drill> = [
   {
     id: 'txop',
     unit: '/airtime',
-    title: 'A turn measured in time',
-    asks: 'Frames per TXOP for two stations, and their throughput',
+    title: 'TXOP air-time sharing',
+    asks: 'Frames per TXOP and station throughput',
     minutes: 12,
     make: (rng) => {
       const limit = pick(rng, [3000, 5000, 6000])
@@ -328,8 +328,8 @@ export const airtimeDrills: ReadonlyArray<Drill> = [
   {
     id: 'aggregation',
     unit: '/airtime',
-    title: 'Packets packed into one frame',
-    asks: 'A-MSDU size, frame time, throughput',
+    title: 'A-MSDU aggregation',
+    asks: 'Subframes per batch, frame duration, throughput',
     minutes: 10,
     make: (rng) => {
       const payload = pick(rng, [300, 600, 700, 1100, 1300])
@@ -387,8 +387,8 @@ export const airtimeDrills: ReadonlyArray<Drill> = [
   {
     id: 'through-the-ap',
     unit: '/airtime',
-    title: 'Two hops through the access point',
-    asks: 'A video between two stations of the same cell',
+    title: 'Two-hop flow through the AP',
+    asks: 'Packet rate, two-hop air time, channel occupancy',
     minutes: 10,
     make: (rng) => {
       const payload = pick(rng, [600, 700, 1200, 1400])
@@ -442,8 +442,8 @@ export const airtimeDrills: ReadonlyArray<Drill> = [
   {
     id: 'dcf-sequence',
     unit: '/airtime',
-    title: 'Three stations, one channel',
-    asks: 'Order of transmissions, the collision, the finishing time',
+    title: 'DCF backoff and collision trace',
+    asks: 'Collision time, transmission order, finishing time',
     minutes: 12,
     make: (rng) => {
       const timing = {

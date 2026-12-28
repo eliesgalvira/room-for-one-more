@@ -13,99 +13,103 @@ export function TransportPage() {
   return (
     <Lesson
       path="/transport"
-      lead="IP delivers packets when it can. TCP turns that into a reliable stream, using nothing but numbers, acknowledgements and patience."
+      lead="IP provides best-effort packet delivery. UDP adds port multiplexing with minimal overhead, while TCP builds an ordered, reliable byte stream with sliding windows, cumulative ACKs, flow control, and congestion control."
       sections={[
         {
           id: 'two',
-          title: 'UDP or TCP',
+          title: 'UDP vs TCP',
           body: (
             <>
               <Table
-                caption="What each one adds to IP"
-                head={['', 'UDP', 'TCP']}
+                caption="Transport layer comparison"
+                head={['Feature', 'UDP', 'TCP']}
                 rows={[
-                  ['Header', '8 bytes', '20 bytes or more'],
-                  ['Before sending', 'nothing', 'three-way handshake'],
-                  ['Lost data', 'stays lost', 'is sent again'],
-                  ['Order', 'as it arrives', 'as it was sent'],
-                  ['Unit', 'messages', 'a stream of bytes'],
-                  ['Slows down for others', 'no', 'yes'],
-                  ['Typical use', 'DNS, DHCP, voice', 'web, files, mail'],
+                  ['Header size', '8 bytes', '20 bytes minimum'],
+                  ['Connection setup', 'None', 'Three-way handshake'],
+                  ['Lost data', 'Dropped', 'Retransmitted'],
+                  ['Ordering', 'Arrival order', 'Original byte order'],
+                  ['Abstraction', 'Discrete datagrams', 'Byte stream'],
+                  ['Congestion control', 'No', 'Yes'],
+                  [
+                    'Typical uses',
+                    'DNS, DHCP, voice',
+                    'Web, file transfer, mail',
+                  ],
                 ]}
               />
               <Predict
-                question="A 10 Mbit/s link carries a TCP download. A UDP stream of 8 Mbit/s starts. What does the download get?"
+                question="A 10 Mbit/s link carries a saturated TCP download when an 8 Mbit/s constant-rate UDP stream starts. What throughput does TCP get?"
                 options={['5 Mbit/s', 'About 2 Mbit/s', '10 Mbit/s']}
                 answer={1}
-                why="UDP keeps sending at the pace of its application. TCP sees losses, takes them for congestion and settles for what is left."
+                why="UDP keeps transmitting at 8 Mbit/s without backing off. TCP interprets packet drops as congestion and shrinks its window until it fills the remaining ~2 Mbit/s."
               />
             </>
           ),
         },
         {
           id: 'window',
-          title: 'The sliding window',
+          title: 'Sliding window and utilisation',
           body: (
             <>
               <P>
-                The simplest reliable sender transmits a segment and waits for
-                its ACK. On a long link it spends its life waiting. Allowing $W$
-                segments in flight fills the silence.
+                A stop-and-wait sender transmits one segment and stays idle
+                until its ACK returns. Allowing $W$ unacknowledged segments in
+                flight keeps the link busy during propagation delay:
               </P>
               <Eq>
                 {tex`U = \min\!\left(1,\ \frac{W\cdot T_{\text{seg}}}{\text{RTT} + T_{\text{seg}}}\right)`}
               </Eq>
-              <P>{tex`Here RTT is the propagation there and back. The time to put the segment on the link, $T_{\text{seg}}$, is counted apart.`}</P>
+              <P>{tex`Here RTT is the two-way propagation delay, and $T_{\text{seg}}$ is the serialisation time of one segment.`}</P>
               <WindowTimeFigure />
               <P>
-                The link is full when the window lasts until the first ACK
-                returns, that is, for RTT **plus** one segment. In the figure,
-                10 ms of round trip and 1 ms of segment make 11 segments. When
-                segments are short compared with the RTT, that is close to the
-                usual rule: rate times delay. With a smaller window you get
-                about window over RTT, whatever the link can do.
+                {tex`The link reaches 100% utilisation once $W \cdot T_{\text{seg}} \ge \text{RTT} + T_{\text{seg}}$, meaning the sender keeps transmitting until the first ACK arrives back. In the figure, 10 ms RTT plus 1 ms per segment requires 11 segments.`}
+              </P>
+              <P>
+                {tex`When $T_{\text{seg}} \ll \text{RTT}$, the filling window approaches the bandwidth-delay product $R \cdot \text{RTT}$. Below that window, throughput is capped at roughly $W \cdot L_{\text{seg}} / \text{RTT}$ (in bit/s, with $W$ in segments and $L_{\text{seg}}$ in bits).`}
               </P>
             </>
           ),
         },
         {
           id: 'acks',
-          title: 'Acknowledgements',
+          title: 'Cumulative ACKs and RTO',
           body: (
             <>
               <P>
-                TCP numbers **bytes**, not segments. An ACK carries the number
-                of the next byte the receiver is missing, so it confirms
-                everything before it. If one ACK is lost, the next one covers
-                for it.
+                TCP sequence numbers count **bytes**. Every ACK carries the next
+                byte expected by the receiver, cumulatively confirming all
+                earlier bytes. If one ACK is lost, a later ACK supersedes it.
               </P>
               <AckFigure />
               <P>
-                Three duplicate ACKs are taken as proof of a loss, and the
-                segment is sent again at once. If too few arrive, a timer has to
-                expire first. TCP sets it from the round trips it measures:
+                Receiving three duplicate ACKs signals a missing segment and
+                triggers **fast retransmit** immediately. If fewer than three
+                duplicates arrive, the sender waits for its retransmission timer
+                (RTO), updated from measured round-trip samples $R$:
               </P>
               <Eq>
                 {tex`\begin{aligned} \text{RTTVAR} &\leftarrow \tfrac{3}{4}\,\text{RTTVAR} + \tfrac{1}{4}\,|\text{SRTT} - R| \\ \text{SRTT} &\leftarrow \tfrac{7}{8}\,\text{SRTT} + \tfrac{1}{8}\,R \\ \text{RTO} &= \text{SRTT} + 4\,\text{RTTVAR} \end{aligned}`}
               </Eq>
               <P>
-                The order matters: the variation uses the average from before
-                this measurement. Segments that were sent twice are not
-                measured, because nobody knows which copy the ACK answers.
+                Update RTTVAR first using the previous SRTT, then update SRTT.
+                Retransmitted segments are excluded from RTT sampling because
+                the sender cannot tell whether the ACK matches the first copy or
+                the retransmission (Karn&apos;s algorithm).
               </P>
             </>
           ),
         },
         {
           id: 'control',
-          title: 'Two limits',
+          title: 'Flow and congestion control',
           body: (
             <>
               <P>
-                The sender respects two windows and uses the smaller. **Flow
-                control** protects the receiver, which announces in every ACK
-                how much buffer it has left. **Congestion control** protects the
-                network, which announces nothing. TCP has to guess.
+                A TCP sender obeys two window limits and caps bytes in flight at
+                the smaller of the two. **Flow control** (`rwnd`) protects the
+                receiver buffer, advertised in every ACK header. **Congestion
+                control** (`cwnd`) protects shared network links by probing
+                capacity and backing off on packet loss.
               </P>
               <Eq>
                 {tex`\text{in flight} \le \min(\text{cwnd},\ \text{rwnd})`}
@@ -113,16 +117,17 @@ export function TransportPage() {
               <CwndFigure />
               <List
                 items={[
-                  '**Slow start:** the window doubles every round trip until it reaches the threshold.',
-                  '**Congestion avoidance:** one more segment per round trip.',
-                  '**Three duplicate ACKs:** the threshold and the window drop to half, and growth goes on from there.',
-                  '**Timeout:** the threshold drops to half and the window to 1. Slow start again.',
+                  '**Slow start:** `cwnd` doubles every RTT until it reaches `ssthresh`.',
+                  '**Congestion avoidance:** `cwnd` increases by 1 MSS per RTT.',
+                  '**Three duplicate ACKs:** `ssthresh` and `cwnd` drop to half of `cwnd`, continuing in congestion avoidance.',
+                  '**Timeout:** `ssthresh` drops to half of `cwnd` and `cwnd` resets to 1 MSS, restarting slow start.',
                 ]}
               />
               <P>
-                Halving on loss and adding one otherwise makes long-lived flows
-                converge to equal shares, as long as their round trips are
-                alike. The one with the shorter RTT grows faster.
+                Additive increase with multiplicative decrease (AIMD) causes
+                competing long-lived TCP flows with similar RTTs to converge to
+                equal shares. Shorter-RTT flows complete more cycles per second
+                and grow faster.
               </P>
             </>
           ),
@@ -133,11 +138,11 @@ export function TransportPage() {
           body: (
             <ByHeart
               items={[
-                'Opening: SYN, SYN-ACK, ACK. A SYN and a FIN use up one sequence number each.',
-                'Closing: each direction ends on its own, with FIN and ACK.',
-                'MSS is the MTU minus 40: 1460 bytes over Ethernet with IPv4 and no options.',
-                'A window of zero stops the sender, which keeps probing until it opens.',
-                'The window field has 16 bits. Without window scaling, 65 535 bytes per round trip is the ceiling.',
+                'Connection setup: SYN, SYN-ACK, ACK. SYN and FIN each consume one sequence number.',
+                'Teardown: each direction closes independently with FIN and ACK.',
+                'Standard Ethernet MSS over IPv4 (zero options): 1500 − 20 (IP) − 20 (TCP) = 1460 bytes.',
+                'When `rwnd = 0`, the sender stops data transmission and sends periodic zero-window probes until buffer space reopens.',
+                'The TCP window header field is 16 bits, capping unscaled windows at 65 535 bytes per RTT.',
               ]}
             />
           ),

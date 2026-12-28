@@ -43,7 +43,7 @@ export function FillFigure() {
   )
   const current = rounds[at - 1]
   return (
-    <Figure title="Find the tightest link, fix it, repeat">
+    <Figure title="Max-min allocation step by step">
       <Canvas
         height={236}
         label={`Round ${String(at)} of ${String(rounds.length)}. ${flows
@@ -147,7 +147,7 @@ export function FillFigure() {
             setRound(at >= rounds.length ? 0 : at + 1)
           }}
         >
-          {at >= rounds.length ? 'Start again' : 'Settle the tightest link'}
+          {at >= rounds.length ? 'Reset' : 'Settle tightest link'}
         </Button>
       </Actions>
       <Controls>
@@ -202,7 +202,10 @@ export function RingFigure() {
   )
   const name = (i: number) => NODES[i] ?? ''
   return (
-    <Figure title="Two rings, turning opposite ways">
+    <Figure
+      title="Dual ring under a span cut"
+      note="Each directed ring has 10 Gbit/s per span."
+    >
       <Canvas
         height={(w) => Math.min(w, 430)}
         label={`Ring of five nodes${cut < 0 ? '' : `, cut between ${name(cut)} and ${name((cut + 1) % 5)}`}. ${FLOWS.map((f, i) => `Flow ${f.id} ${(paths[i] ?? []).map(name).join(' ')}`).join('. ')}`}
@@ -312,7 +315,7 @@ export function RingFigure() {
       </Canvas>
       <Controls>
         <Segmented
-          label="Cut a span"
+          label="Cut span"
           value={cut}
           options={[
             { value: -1, label: 'None' },
@@ -324,11 +327,11 @@ export function RingFigure() {
           onChange={setCut}
         />
         <Segmented
-          label="After a cut"
+          label="Protection mode"
           value={mode}
           options={[
-            { value: 'wrap', label: 'Loop back at the cut' },
-            { value: 'reroute', label: 'Reroute at the source' },
+            { value: 'wrap', label: 'Loopback at cut' },
+            { value: 'reroute', label: 'Source reroute' },
           ]}
           onChange={setMode}
         />
@@ -374,9 +377,6 @@ export function RingFigure() {
           </tbody>
         </table>
       </div>
-      <p className="text-[0.98rem] text-soft">
-        Each ring carries 10 Gbit/s per span.
-      </p>
     </Figure>
   )
 }

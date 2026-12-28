@@ -12,19 +12,19 @@ const FORMULAS = [
       { name: 'Increment', eq: tex`I = L_{\text{packet}} / r` },
       { name: 'Level found', eq: tex`X' = X - (t - \text{LCT})` },
       {
-        name: 'Tolerance that passes everyone',
+        name: 'Minimum tolerance to pass all packets',
         eq: tex`L = \max X', \ \text{accepting all}`,
       },
       {
-        name: 'Wait at the head of a shaper, k tokens found',
+        name: 'Shaper wait at head (k tokens available)',
         eq: tex`\max(0,\ n - k)/r`,
       },
       {
-        name: 'Next packet accepted, regular',
+        name: 'Next accepted / regular arrival',
         eq: tex`t \ge \text{LCT} + X - L, \quad t > \text{LCT} + X`,
       },
       {
-        name: 'Tolerance for a burst of M packets',
+        name: 'Sustained tolerance for a burst of M packets',
         eq: tex`L_s = (M-1)(I_s - I_p)`,
       },
       {
@@ -32,7 +32,7 @@ const FORMULAS = [
         eq: tex`G = \sum r_{\text{peak}} \big/ \sum r_{\text{mean}}`,
       },
       {
-        name: 'Bursts',
+        name: 'Committed and excess bursts',
         eq: tex`B_c = \text{CIR}\cdot T_c, \quad B_e = \text{EIR}\cdot T_c`,
       },
     ],
@@ -46,20 +46,20 @@ const FORMULAS = [
         eq: tex`P_{rx} = P_{tx} - 10\log_{10}N - \alpha d - L`,
       },
       {
-        name: 'Shannon',
+        name: 'Shannon capacity',
         eq: tex`C = B\log_2(1 + 10^{\text{SNR}/10})`,
       },
       {
-        name: 'Band in hertz',
+        name: 'Optical bandwidth in Hz',
         eq: tex`B = c/\lambda_{\min} - c/\lambda_{\max}`,
       },
       {
-        name: 'Fibre to lay, splitter at d',
+        name: 'Total fibre length (splitter at d)',
         eq: tex`F = d + N\,(D - d)`,
       },
       { name: 'Symbol rate', eq: tex`R/\log_2 M` },
       {
-        name: 'One GEM fragment',
+        name: 'Rate of one GEM fragment',
         eq: tex`8\cdot\text{bytes} / (125\ \mu\text{s}\cdot N_{\text{GEM}})`,
       },
     ],
@@ -69,27 +69,27 @@ const FORMULAS = [
     path: '/airtime',
     items: [
       {
-        name: 'Exchange',
+        name: '802.11 exchange time',
         eq: tex`\text{DIFS} + \tfrac{\text{CW}}{2}t_s + T_d + \text{SIFS} + T_a`,
       },
       {
-        name: '802.11b frame, short preamble, µs',
+        name: '802.11b frame (short preamble, µs)',
         eq: tex`96 + 8\cdot\text{bytes}/R`,
       },
       {
-        name: '802.11g frame, µs',
+        name: '802.11g frame (µs)',
         eq: tex`26 + 4\lceil (22 + 8\cdot\text{bytes})/4R \rceil`,
       },
       {
-        name: 'Frames in a TXOP',
+        name: 'Frames per TXOP',
         eq: tex`\max\left(1, \left\lfloor \tfrac{\text{TXOP} + \text{SIFS}}{T_d + T_a + 2\,\text{SIFS}} \right\rfloor\right)`,
       },
       {
-        name: 'Jain index',
+        name: 'Jain fairness index',
         eq: tex`\left(\sum x\right)^2 \big/ \left(N\sum x^2\right)`,
       },
       {
-        name: 'Busy slot, success',
+        name: 'Busy slot and success probability',
         eq: tex`1-(1-\tau)^n, \quad \tfrac{n\tau(1-\tau)^{n-1}}{P_{tr}}`,
       },
     ],
@@ -103,7 +103,7 @@ const FORMULAS = [
         eq: tex`\left(C - \sum\text{settled}\right) \big/ N_{\text{open}}`,
       },
       {
-        name: 'STM-1 frames',
+        name: 'Required STM-1 frames',
         eq: tex`\left\lceil \tfrac{1}{3}\left(\left\lceil \tfrac{\text{TUG-2}}{7}\right\rceil + \text{VC-3}\right)\right\rceil`,
       },
     ],
@@ -111,11 +111,7 @@ const FORMULAS = [
 ] as const
 
 const GLOSSARY: ReadonlyArray<readonly [string, string, string]> = [
-  [
-    'access network',
-    "xarxa d'accés",
-    'The stretch between the exchange and the home',
-  ],
+  ['access network', "xarxa d'accés", 'Links between the exchange and homes'],
   [
     'admission control',
     "control d'admissió (CAC)",
@@ -130,55 +126,59 @@ const GLOSSARY: ReadonlyArray<readonly [string, string, string]> = [
   [
     'leaky bucket',
     'galleda foradada, leaky bucket',
-    'Policing with a level that drains steadily',
+    'Policer with a level that drains at a constant rate',
   ],
   [
     'jumping window',
     'finestra saltant',
-    'Policing with a quota per fixed window',
+    'Policer with a fixed quota per time window',
   ],
   [
     'peak rate, mean rate',
     'velocitat de pic, velocitat mitjana',
     'Highest and average rate of a flow',
   ],
-  ['tolerated zone', 'zona de tolerància', 'Early, and still accepted'],
+  ['tolerated zone', 'zona de tolerància', 'Early arrival still accepted'],
   [
     'multiplexing gain',
     'guany de multiplexatge',
-    'Sum of peaks over sum of means',
+    'Sum of peak rates over sum of mean rates',
   ],
   ['fair share', 'repartiment just', 'Max-min fair division of a link'],
   ['ring', 'anell', 'Topology with two paths between any two nodes'],
-  ['cut', 'tall', 'Break of a span'],
+  ['cut', 'tall', 'Failed span between two ring nodes'],
   ['utilisation', 'ocupació, eficiència', 'Carried rate over line rate'],
-  [
-    'splitter',
-    'divisor òptic, splitter',
-    'Passive device that shares out the light',
-  ],
+  ['splitter', 'divisor òptic, splitter', 'Passive optical power divider'],
   [
     'optical budget',
     'balanç de potència',
-    'Transmitted power minus all losses',
+    'Transmitted power minus all link losses',
   ],
-  ['subscriber loop', "bucle d'abonat", 'The copper pair of one home'],
-  ['incumbent', 'operador dominant', 'The operator that owns the last mile'],
+  ['subscriber loop', "bucle d'abonat", 'Copper pair serving one home'],
+  ['incumbent', 'operador dominant', 'Operator that owns the last mile'],
   ['throughput', 'velocitat efectiva, throughput', 'Useful bits per second'],
   ['collision', 'col·lisió', 'Two transmissions at once on a shared channel'],
-  ['hidden station', 'terminal ocult', 'One that the sender cannot hear'],
+  [
+    'hidden station',
+    'terminal ocult',
+    'Station outside the sender sensing range',
+  ],
   ['switch', 'commutador', 'Forwards frames by MAC address'],
-  ['link aggregation', "agregació d'enllaços", 'Several cables used as one'],
+  [
+    'link aggregation',
+    "agregació d'enllaços",
+    'Parallel cables bundled as one logical link',
+  ],
   ['forwarding table', "taula d'encaminament", 'Prefixes and next hops'],
   [
     'gateway',
     "passarel·la, porta d'enllaç",
-    'Router that leads out of the subnet',
+    'Router leading out of the subnet',
   ],
   [
     'frame, packet, segment',
     'trama, paquet, segment',
-    'Units of layers 2, 3 and 4',
+    'Protocol units at layers 2, 3, and 4',
   ],
 ]
 
@@ -215,8 +215,8 @@ export function ReferencePage() {
           rows={[['Bits', '24', '36', '48', '72', '96', '144', '192', '216']]}
         />
         <Table
-          caption="Bytes to add"
-          head={['Where', 'Bytes']}
+          caption="Header and overhead sizes"
+          head={['Element', 'Bytes']}
           rows={[
             ['Wi-Fi MAC header and FCS', '28'],
             ['LLC/SNAP', '8'],
@@ -243,7 +243,8 @@ export function ReferencePage() {
       <section className="mt-14">
         <h2 className="mb-4 text-[1.9rem]">Catalan exam vocabulary</h2>
         <Table
-          caption="Terms used in these lessons"
+          caption="English-Catalan exam vocabulary"
+          hideCaption
           head={['English', 'Catalan', 'Meaning']}
           rows={GLOSSARY}
         />

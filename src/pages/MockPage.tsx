@@ -82,12 +82,12 @@ function Result({
       </p>
       {pending ? (
         <p className="mt-2">
-          Written answers count once you tick the points they cover.
+          Score written answers by ticking the points you covered.
         </p>
       ) : null}
       {worst.length === 0 ? null : (
         <>
-          <h2 className="mt-5 text-[1.35rem]">Where the marks went</h2>
+          <h2 className="mt-5 text-[1.35rem]">Marks lost</h2>
           <ul className="mt-2 space-y-1.5">
             {worst.map(({ q, lost }) => (
               <li key={q.id}>
@@ -121,8 +121,7 @@ function Paper({ seed }: { readonly seed: number }) {
       <>
         <p className="mt-4 max-w-[42rem] text-[1.3rem] leading-snug text-pretty">
           Ten questions, ten marks, {String(Math.floor(MINUTES / 60))} h{' '}
-          {String(MINUTES % 60)} min. Topics weigh about what they weighed in
-          past papers.
+          {String(MINUTES % 60)} min, weighted like past finals.
         </p>
         <ol className="mt-8 border-t border-line">
           {paper.map((q, i) => (
@@ -218,7 +217,7 @@ function Paper({ seed }: { readonly seed: number }) {
               window.scrollTo(0, 0)
             }}
           >
-            Back to the result
+            Back to score
           </Button>
         ) : (
           <Button

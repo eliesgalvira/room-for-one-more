@@ -131,7 +131,7 @@ export function ExchangeFigure() {
   const sum = (...kinds: ReadonlyArray<Piece['kind']>) =>
     totalUs(pieces.filter((p) => kinds.includes(p.kind)))
   return (
-    <Figure title="One packet, everything it costs">
+    <Figure title="Time breakdown of one 802.11 exchange">
       <Canvas
         height={132}
         label={`Exchange lasts ${fix(total, 1)} microseconds.`}
@@ -141,11 +141,11 @@ export function ExchangeFigure() {
           return (
             <>
               <text x={0} y={14}>
-                On the air
+                Full exchange
               </text>
               <Strip pieces={pieces} x={x} y={22} height={40} />
               <text x={0} y={90}>
-                The payload alone at {phy.mbps} Mbit/s
+                Payload only at {phy.mbps} Mbit/s
               </text>
               <rect
                 x={0}
@@ -164,13 +164,13 @@ export function ExchangeFigure() {
       <Legend items={LEGEND} />
       <Controls>
         <Segmented
-          label="Station, Mbit/s"
+          label="PHY rate (Mbit/s)"
           value={station}
           options={STATIONS.map((s) => ({ value: s.value, label: s.value }))}
           onChange={setStation}
         />
         <Slider
-          label="IP packet"
+          label="IP packet size"
           value={payload}
           min={60}
           max={1500}
@@ -179,7 +179,7 @@ export function ExchangeFigure() {
           onChange={setPayload}
         />
         <Segmented
-          label="An 802.11b station in the cell"
+          label="802.11b present"
           value={mixed ? 'yes' : 'no'}
           options={[
             { value: 'no', label: 'No' },
@@ -220,11 +220,11 @@ export function ExchangeFigure() {
             value: `${fix(sum('DATA'), 1)} µs`,
           },
           {
-            label: 'Its preamble',
+            label: 'Preamble',
             value: `${String(preambleUs(phy.kind))} µs`,
           },
           { label: 'ACK', value: `${fix(sum('ACK'), 1)} µs` },
-          { label: 'Whole exchange', value: `${fix(total, 1)} µs` },
+          { label: 'Total exchange', value: `${fix(total, 1)} µs` },
           {
             label: 'Throughput',
             value: `${fix(throughput(payload, total))} Mbit/s`,
@@ -261,8 +261,8 @@ export function MixedFigure() {
   const alone = txop ? txopFrames(pure, limit) : 1
   return (
     <Figure
-      title="A fast and a slow station take turns"
-      note="Both always have 1200-byte packets to send. The fast one is 802.11g at 24 Mbit/s."
+      title="Fast and slow stations sharing a cell"
+      note="Both stations send 1200-byte IP packets continuously; fast station is 802.11g at 24 Mbit/s."
     >
       <Canvas
         height={118}
@@ -328,7 +328,7 @@ export function MixedFigure() {
       </Canvas>
       <Controls>
         <Segmented
-          label="Rate of the slow 802.11b station"
+          label="802.11b rate"
           value={slow}
           options={[2, 5.5, 11].map((v) => ({
             value: v,
@@ -337,11 +337,11 @@ export function MixedFigure() {
           onChange={setSlow}
         />
         <Segmented
-          label="Each turn is worth"
+          label="Turn rule"
           value={txop ? 'time' : 'packet'}
           options={[
-            { value: 'packet', label: 'One packet' },
-            { value: 'time', label: '6 ms of air (TXOP)' },
+            { value: 'packet', label: '1 packet' },
+            { value: 'time', label: '6 ms TXOP' },
           ]}
           onChange={(v) => {
             setTxop(v === 'time')
@@ -351,15 +351,15 @@ export function MixedFigure() {
       <Readings
         items={[
           {
-            label: 'Fast station gets',
+            label: 'Fast station',
             value: `${fix(throughput(payload * frames.fast, cycle))} Mbit/s`,
           },
           {
-            label: 'Slow station gets',
+            label: 'Slow station',
             value: `${fix(throughput(payload * frames.slow, cycle))} Mbit/s`,
           },
           {
-            label: 'Fast station with the cell to itself',
+            label: 'Fast station alone',
             value: `${fix(throughput(payload * alone, totalUs(txopExchange(pure, alone))))} Mbit/s`,
           },
         ]}
@@ -393,7 +393,10 @@ export function AggregationFigure() {
   })
   const longest = Math.max(...rows.map((r) => r.us))
   return (
-    <Figure title="Pay the overhead once">
+    <Figure
+      title="Single frame vs TXOP vs A-MSDU"
+      note="Pure 802.11g cell at 54 Mbit/s."
+    >
       <Canvas
         height={222}
         label={rows
@@ -414,7 +417,7 @@ export function AggregationFigure() {
       </Canvas>
       <Legend items={LEGEND.filter((l) => l.label !== 'RTS and CTS')} />
       <Slider
-        label="IP packet, 802.11g at 54 Mbit/s"
+        label="IP packet size"
         value={payload}
         min={60}
         max={1500}
@@ -477,8 +480,8 @@ export function DcfFigure() {
           }`
   return (
     <Figure
-      title="Count down, freeze, collide"
-      note={`DIFS ${String(DIFS)}, SIFS ${String(SIFS)}, data ${String(DATA)} and ACK ${String(ACK)} µs.`}
+      title="DCF backoff and collision trace"
+      note={`DIFS ${String(DIFS)} µs, SIFS ${String(SIFS)} µs, data ${String(DATA)} µs, ACK ${String(ACK)} µs.`}
     >
       <Canvas height={232} label={story}>
         {(w) => {
@@ -600,7 +603,7 @@ export function DcfFigure() {
             setShown(1)
           }}
         >
-          Reset the numbers
+          Reset
         </Button>
       </Actions>
       <div className="grid gap-4 sm:grid-cols-3">

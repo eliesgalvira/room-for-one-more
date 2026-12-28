@@ -70,8 +70,8 @@ export const transportDrills: ReadonlyArray<Drill> = [
   {
     id: 'fill-the-pipe',
     unit: '/transport',
-    title: 'Fill the pipe',
-    asks: 'Stop-and-wait, a window, and the window that fills the link',
+    title: 'Sliding window utilisation',
+    asks: 'Stop-and-wait throughput, windowed throughput, minimum full-utilisation window',
     minutes: 6,
     make: (rng) => {
       const mbps = pick(rng, [10, 20, 50, 100])
@@ -128,8 +128,8 @@ export const transportDrills: ReadonlyArray<Drill> = [
   {
     id: 'reno',
     unit: '/transport',
-    title: 'Trace the congestion window',
-    asks: 'Window after a loss, threshold, and after a timeout',
+    title: 'TCP Reno congestion window trace',
+    asks: 'Window size, fast recovery drop, timeout threshold',
     minutes: 7,
     make: (rng) => {
       const threshold = pick(rng, [8, 16])
@@ -197,8 +197,8 @@ export const transportDrills: ReadonlyArray<Drill> = [
   {
     id: 'cumulative-acks',
     unit: '/transport',
-    title: 'What does each ACK say?',
-    asks: 'Byte numbers after a loss',
+    title: 'Cumulative TCP ACKs',
+    asks: 'Sequence and ACK byte numbers around a lost segment',
     minutes: 5,
     make: (rng) => {
       const size = pick(rng, [500, 1000, 1460])
@@ -248,11 +248,11 @@ export const transportDrills: ReadonlyArray<Drill> = [
   {
     id: 'transport-theory',
     unit: '/transport',
-    title: 'Transport in words',
+    title: 'Transport concepts',
     asks: 'Three short questions drawn from five',
     minutes: 5,
     make: (rng) => ({
-      statement: ['Answer as on paper.'],
+      statement: [],
       parts: sample(rng, theory(rng), 3),
     }),
   },

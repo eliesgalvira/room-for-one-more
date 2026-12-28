@@ -104,7 +104,7 @@ const theory = (rng: Rng): Array<Part> => [
   ),
   open('How do Ethernet switches slow down a sender when buffers fill?', [
     'PAUSE frames (802.3x) stop the neighbour for a given time.',
-    'They stop all its traffic, not just the guilty flow.',
+    'They halt all traffic on the link, including uncongested flows.',
     'Priority flow control (802.1Qbb) pauses one priority class at a time.',
     'In half duplex, a switch could force collisions instead.',
   ]),
@@ -122,8 +122,8 @@ export const ethernetDrills: ReadonlyArray<Drill> = [
   {
     id: 'address-table',
     unit: '/ethernet',
-    title: 'Follow the address table',
-    asks: 'Where each of three frames goes',
+    title: 'Switch MAC learning',
+    asks: 'Output ports for three consecutive frames',
     minutes: 5,
     make: (rng) => {
       const hosts = ['A', 'B', 'C', 'D'] as const
@@ -174,8 +174,8 @@ export const ethernetDrills: ReadonlyArray<Drill> = [
   {
     id: 'spanning-tree',
     unit: '/ethernet',
-    title: 'Prune the loops',
-    asks: 'Root, blocked links, and what a failure changes',
+    title: 'Spanning tree port selection',
+    asks: 'Root bridge, blocked links, recalculation after a failure',
     minutes: 8,
     make: (rng) => {
       const bridges = [1, 2, 3, 4]
@@ -283,8 +283,8 @@ export const ethernetDrills: ReadonlyArray<Drill> = [
   {
     id: 'shortest-frame',
     unit: '/ethernet',
-    title: 'How short can a frame be?',
-    asks: 'Collision detection over a given distance',
+    title: 'CSMA/CD minimum frame size',
+    asks: 'Collision detection over cable length and repeater delay',
     minutes: 5,
     make: (rng) => {
       const mbps = pick(rng, [10, 100])
@@ -342,11 +342,11 @@ export const ethernetDrills: ReadonlyArray<Drill> = [
   {
     id: 'ethernet-theory',
     unit: '/ethernet',
-    title: 'Ethernet in words',
+    title: 'Ethernet concepts',
     asks: 'Four short questions drawn from eleven',
     minutes: 8,
     make: (rng) => ({
-      statement: ['Short answers, as on paper.'],
+      statement: [],
       parts: sample(rng, theory(rng), 4),
     }),
   },

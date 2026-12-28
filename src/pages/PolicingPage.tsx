@@ -22,10 +22,10 @@ const workedSteps = WORKED.map((s, i) => {
   return {
     do:
       s.verdict === 'discarded'
-        ? `**${String(s.t)} ms.** Above 5, discarded. Level and clock stay at ${trim(s.level)} and ${trim(s.lct)}.`
+        ? `**${String(s.t)} ms.** $X' > 5$, so discard. $X = ${trim(s.level)}$ and LCT $= ${trim(s.lct)}$ stay unchanged.`
         : s.verdict === 'regular'
-          ? `**${String(s.t)} ms.** Below 0, regular. The bucket restarts at 6.`
-          : `**${String(s.t)} ms.** Between 0 and 5, tolerated. The level becomes ${trim(s.level)}.`,
+          ? `**${String(s.t)} ms.** $X' < 0$, so regular. Reset $X = 6$ and LCT $= ${trim(s.lct)}$.`
+          : `**${String(s.t)} ms.** $0 \\le X' \\le 5$, so tolerated. Set $X = ${trim(s.level)}$ and LCT $= ${trim(s.lct)}$.`,
     eq: tex`X' = ${tn(x)} - (${String(s.t)} - ${tn(lct)}) = ${tn(s.found)}`,
   }
 })
@@ -34,50 +34,53 @@ export function PolicingPage() {
   return (
     <Lesson
       path="/policing"
-      lead="A customer signs for a rate and then sends packets, which are not a rate. Policing is the rule that decides, packet by packet, whether the promise was kept."
+      lead="A traffic contract sets a rate, while a sender emits discrete packets. Policing checks each packet on arrival to verify that the flow stays within its contract."
       sections={[
         {
           id: 'rates',
-          title: 'Peak and mean',
+          title: 'Peak and mean rate',
           body: (
             <>
               <P>
-                A packet has a size and a moment. To speak of a rate, spread its
-                bits over the gap until the next packet starts. The highest of
-                those rates is the **peak**. The whole volume over the whole
-                time is the **mean**.
+                Each packet has a size $L_i$ and an arrival time $t_i$. Its
+                instantaneous rate is its bits divided by the time until the
+                next packet starts. The highest of those interval rates is the
+                **peak rate**, and the total bits over the total elapsed time is
+                the **mean rate**.
               </P>
               <Eq>
                 {tex`r_i = \frac{L_i}{t_{i+1}-t_i} \qquad r_{\text{peak}} = \max_i r_i \qquad r_{\text{mean}} = \frac{\sum_{i<n} L_i}{t_n - t_1}`}
               </Eq>
               <P>
-                The last packet has no gap after it, so its bits stay out of
-                both sums. Move the third packet below. The mean stays where it
-                was, since neither the total nor the ends changed.
+                Because the last packet has no interval after it, its bits stay
+                out of both formulas. Move the third packet below: shrinking a
+                gap raises the peak rate, while the mean stays fixed because
+                neither the total bits nor the total duration changes.
               </P>
               <RateFigure />
               <P>
-                The line must run at least at the peak rate, or packets would
-                pile up. Several flows rarely peak together, and that is what a
-                multiplexer sells: the **multiplexing gain** is the sum of peaks
-                over the sum of means.
+                To guarantee zero queueing, a link must reserve every
+                flow&apos;s peak rate. Bursty flows rarely peak at the same
+                instant, so a multiplexer can admit more of them. **Multiplexing
+                gain** measures that ratio: the sum of peak rates divided by the
+                sum of mean rates.
               </P>
               <Eq>
                 {tex`G = \frac{\sum_k r_{\text{peak},k}}{\sum_k r_{\text{mean},k}}`}
               </Eq>
               <Table
-                caption="Two ways to say yes to a new connection"
-                head={['Admission by', 'Condition', 'What you get']}
+                caption="Connection admission rules"
+                head={['Admission basis', 'Condition', 'Result']}
                 rows={[
                   [
                     'Peak rate',
                     '$\\sum r_{\\text{peak}} \\le C$',
-                    'No queues, no loss, an idle link most of the time',
+                    'Zero queues and zero loss, with an underused link most of the time',
                   ],
                   [
                     'Mean rate',
                     '$\\sum r_{\\text{mean}} \\le C$',
-                    'More customers, with queues and loss when bursts meet',
+                    'More admitted flows, with queues and possible loss when bursts overlap',
                   ],
                 ]}
               />
@@ -86,101 +89,101 @@ export function PolicingPage() {
         },
         {
           id: 'bucket',
-          title: 'The leaky bucket',
+          title: 'Leaky bucket',
+          sub: [{ id: 'worked-bucket', title: 'Five packets by hand' }],
           body: (
             <>
               <P>
-                Imagine a bucket that drains one millisecond of water per
-                millisecond. Each accepted packet pours in $I$ milliseconds,
-                which is the time it deserves at the contracted rate. If packets
-                come exactly on schedule, each finds the bucket just empty.
+                The bucket measures time. Each accepted packet adds $I$ ms, the
+                duration one packet occupies at the contracted rate, and the
+                level falls by 1 ms every millisecond. For example, a 1500-byte
+                (12 000-bit) packet on a 2 Mbit/s contract adds $I = 6$ ms. When
+                packets arrive every 6 ms, each finds $X&apos; = 0$.
               </P>
               <Eq>
                 {tex`I = \frac{\text{packet size}}{\text{contracted rate}} \qquad X' = X - (t - \text{LCT})`}
               </Eq>
               <P>
-                $X$ is the level left by the last accepted packet and LCT the
-                time it arrived. So $X'$ is what the new packet finds. It reads
-                as **how early the packet is**, in milliseconds, and the
-                tolerance $L$ is how early it may be.
+                {tex`Here $X$ is the level left by the last accepted packet and LCT is its arrival time. When the next packet arrives at time $t$, the elapsed drain is $t - \text{LCT}$, leaving level $X'$. A positive $X'$ measures how many milliseconds early the packet arrived, and the tolerance $L$ sets the maximum earliness allowed.`}
               </P>
               <List
                 items={[
-                  "$X' < 0$: late. **Regular**. The bucket was empty, so the new level is $I$.",
-                  "$0 \\le X' \\le L$: on time or early, within tolerance. **Tolerated**. The new level is $X' + I$.",
-                  "$X' > L$: too early. **Discarded**. Nothing is poured in, so $X$ and LCT stay as they were.",
+                  "$X' < 0$: late (**regular**). The bucket already emptied, so the new level resets to $I$.",
+                  "$0 \\le X' \\le L$: on time or early within tolerance (**tolerated**). The new level becomes $X' + I$.",
+                  "$X' > L$: too early (**discarded**). Nothing enters the bucket, so $X$ and LCT stay unchanged.",
                 ]}
               />
               <Predict
-                question="Two packets arrive too early, one right after the other. The first is discarded. Does that make life harder for the second?"
+                question="Two packets arrive too early, one right after the other. The first is discarded. Does that make acceptance harder for the second?"
                 options={[
-                  'Yes, the first one raised the level',
-                  'No, a discarded packet leaves no trace',
-                  'Only if the second is also discarded',
+                  'Yes, because the first packet raised the bucket level',
+                  'No, because a discarded packet leaves the bucket unchanged',
+                  'Only if the second packet is also discarded',
                 ]}
                 answer={1}
-                why="A discarded packet pours nothing in. The bucket keeps draining from the last **accepted** packet, so the second one finds a lower level than the first did."
+                why="A discarded packet adds nothing to $X$ and leaves LCT unchanged. The bucket keeps draining from the last **accepted** packet, so the second packet finds a lower $X'$ than the first did."
               />
               <BucketFigure />
               <P>
-                The table is the answer you write on paper. Copy its columns
-                before you start: arrival, $X'$, verdict, new $X$, new LCT.
+                On paper, trace the bucket in five columns: arrival time, $X'$,
+                verdict, new $X$, and new LCT.
               </P>
               <Worked
+                id="worked-bucket"
                 title="Five packets by hand"
-                problem={`Packets of 1500 bytes under a 2 Mbit/s contract with 5 ms of tolerance arrive at ${list(TIMES)} ms.`}
+                problem={`Packets of 1500 bytes under a 2 Mbit/s contract with 5 ms tolerance arrive at ${list(TIMES)} ms.`}
                 steps={[
                   {
-                    do: 'The increment first.',
+                    do: 'Compute the increment $I$ at 2 Mbit/s.',
                     eq: tex`I = \frac{12\,000}{2\cdot 10^6} = 6\text{ ms}`,
                   },
                   ...workedSteps,
                 ]}
               />
               <P>
-                The question that usually closes the exercise is when one more
-                packet would be safe. Solve $X' = L$ for the time, and then $X'
-                = 0$.
+                To find when the next packet can arrive safely, solve $X&apos; =
+                L$ for the earliest accepted time. A packet is regular only when
+                $X&apos; &lt; 0$, strictly after the bucket empties:
               </P>
               <Eq>
                 {tex`t_{\text{accepted}} = \text{LCT} + X - L \qquad t_{\text{regular}} > \text{LCT} + X`}
               </Eq>
               <P>
-                If the first of the two falls before the last arrival, the
-                answer is simply any time from now on.
+                {tex`If $t_{\text{accepted}}$ falls before the last packet's arrival, the next packet is accepted immediately.`}
               </P>
               <P>
-                The question also comes backwards: which tolerance would let
-                **every** packet through? Run the table accepting all of them.
-                The highest $X'$ you meet is the answer.
+                To find the smallest tolerance $L$ that accepts every packet,
+                trace the table accepting all packets unconditionally. The
+                highest $X'$ encountered is the required $L$.
               </P>
             </>
           ),
         },
         {
           id: 'dual',
-          title: 'Two rates, two buckets',
+          title: 'Dual leaky bucket',
           body: (
             <>
               <P>
-                One bucket already lets a short burst through and stops a long
-                one, but it says nothing about how fast the burst may come. A
-                second bucket limits that on its own. The first watches the peak
-                rate with a small tolerance, the second the sustained rate with
-                a large one. A packet has to pass both.
+                One bucket limits long bursts while still permitting packets to
+                arrive back to back. Pairing two buckets controls both: the peak
+                bucket enforces the peak rate with a small tolerance $L_p$, and
+                the sustained bucket enforces the average rate with a larger
+                tolerance $L_s$. A packet passes when both buckets accept it.
               </P>
               <BucketFigure dual />
               <P>
-                Here each bucket keeps its own memory: a packet stopped by one
-                may still raise the level of the other. Work them out as two
-                separate tables and cross them at the end. In the ATM standards
-                a cell updates the buckets only if both accept it, which can
-                change later verdicts. If a statement does not say, write down
-                which rule you are using.
+                In this course, each bucket keeps its own state independently: a
+                packet discarded by one bucket can still increment the other.
+                Work out two separate tables and keep the packets accepted by
+                both. (In ATM standards, a cell updates the buckets only if both
+                accept it, which can alter later verdicts. If a problem leaves
+                this unspecified, state which rule you use.)
               </P>
               <P>
-                The size of the sustained tolerance follows from the longest
-                burst you want to allow at peak rate. For $M$ packets:
+                To allow a burst of $M$ packets at peak rate (spaced by $I_p$),
+                each packet after the first adds $I_s - I_p$ to the sustained
+                bucket. The sustained tolerance that passes all $M$ packets is:
               </P>
               <Eq>{tex`L_s = (M-1)\,(I_s - I_p)`}</Eq>
             </>
@@ -188,52 +191,55 @@ export function PolicingPage() {
         },
         {
           id: 'window',
-          title: 'The jumping window',
+          title: 'Jumping window',
           body: (
             <>
               <P>
-                A cheaper rule counts bits in fixed windows. The quota is rate
-                times window length. A tolerance lets a window go over, and the
-                excess is **charged to the next window**, which begins with that
-                debt.
+                A simpler policer counts bits inside fixed windows of length
+                $T$. Each window has a quota of $r \cdot T$ bits. A tolerance
+                lets a window exceed its quota, and the excess carries over as
+                **debt** into the next window.
               </P>
               <WindowFigure />
               <P>
-                Its weakness is the edge. A burst that straddles two windows can
-                use both quotas at once, so twice the quota may pass in a
-                moment. A discarded packet leaves no debt behind.
+                Its main flaw is the window boundary. A burst split across the
+                end of one window and the start of the next can use both quotas
+                back to back, passing up to twice the quota in a short span.
+                Discarded packets leave no debt.
               </P>
             </>
           ),
         },
         {
           id: 'token',
-          title: 'The token bucket',
+          title: 'Token bucket',
           body: (
             <>
               <P>
-                Turn the bucket upside down. Tokens drip in at the contracted
-                rate $r$ and the bucket holds at most $b$. A packet takes as
-                many tokens as it has bytes. The depth is the largest burst, and
-                no packet larger than $b$ can ever pass.
+                A token bucket tracks permission to send directly. Tokens arrive
+                at the contracted rate $r$ up to a maximum depth $b$. Each
+                packet spends one token per byte, so $b$ caps the largest burst
+                and no packet larger than $b$ can ever pass.
               </P>
               <P>
-                If there are not enough tokens, the same bucket can do two jobs.
-                A **policer** discards the packet. A **shaper** makes it wait
-                until enough have dripped in, and the packets behind it wait
-                too.
+                When a packet arrives with too few tokens, the bucket can act in
+                two ways. A **policer** discards the packet immediately. A
+                **shaper** buffers it until enough tokens accumulate, delaying
+                any packets behind it as well.
               </P>
               <TokenFigure />
               <P>
-                A packet of $n$ bytes that reaches the head of the queue and
-                finds $k$ tokens waits $\max(0, n-k)/r$ there. If it had to
-                wait, it leaves the bucket empty and the next one starts from
-                nothing. Any time spent behind other packets comes on top.
+                A packet of $n$ bytes that reaches the head of a shaper queue
+                with $k$ tokens available waits $\max(0, n - k) / r$ there. If
+                it waits, it leaves the bucket empty so the next packet starts
+                from zero tokens. Time spent waiting behind earlier packets adds
+                on top.
               </P>
               <P>
-                In any interval of length $T$ at most $b + rT$ bytes get
-                through. When the packet size is fixed, this is the leaky bucket
-                again: a full token bucket is an empty leaky one.
+                Over any interval of length $T$, at most $b + rT$ bytes can
+                leave. For fixed-size packets, a token bucket behaves
+                identically to a leaky bucket: a full token bucket corresponds
+                to an empty leaky bucket.
               </P>
             </>
           ),
@@ -244,20 +250,21 @@ export function PolicingPage() {
           body: (
             <>
               <P>
-                Data services often sell two rates. What stays under the
-                committed rate is guaranteed. The excess rate comes on top of
-                it: traffic between CIR and CIR + EIR is carried but **marked**
-                as the first to go if there is congestion. The rest is dropped
-                at the door.
+                Data services often specify two rates over a measurement
+                interval $T_c$. Traffic up to the committed burst $B_c$ is
+                guaranteed. Traffic between $B_c$ and $B_c + B_e$ is carried and
+                **marked** discard-eligible during congestion. Any frame that
+                would push the total above $B_c + B_e$ is dropped immediately.
               </P>
               <Eq>
                 {tex`B_c = \text{CIR}\cdot T_c \qquad B_e = \text{EIR}\cdot T_c`}
               </Eq>
               <BurstFigure />
               <P>
-                The burst climbs at the speed of the access line, not at the
-                committed rate, and that is why it runs into the limits. A
-                dropped frame does not count towards the total.
+                Because frames arrive at the faster access-line rate rather than
+                at CIR, cumulative bits climb steeply and hit $B_c$ and $B_c +
+                B_e$ before $T_c$ ends. Dropped frames are excluded from the
+                cumulative count.
               </P>
             </>
           ),
@@ -268,11 +275,11 @@ export function PolicingPage() {
           body: (
             <ByHeart
               items={[
-                "First packet: $X' = 0$. It counts as tolerated, not regular.",
-                "$X' = L$ still passes. Only $X' > L$ is discarded.",
-                'Policing **discards or marks**. Shaping **delays** in a buffer and loses nothing while there is room.',
-                'Admission control acts once, when a connection asks to enter. Policing acts on every packet.',
-                'If a question asks when a packet can be **sent**, check whether the line is still busy with the previous one.',
+                "The first packet finds $X' = 0$ and counts as **tolerated**.",
+                "$X' = L$ still passes as tolerated; only $X' > L$ is discarded.",
+                'Policing **discards or marks** excess packets. Shaping **delays** them in a buffer with zero loss while space holds.',
+                'Admission control acts once when a connection requests entry. Policing checks every packet.',
+                'When asked for the earliest time a packet can be **sent**, check whether the access line is still transmitting the previous packet.',
               ]}
             />
           ),

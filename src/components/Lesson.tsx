@@ -1,14 +1,21 @@
-import type { ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { DRILLS } from '@/content/drills/index.ts'
 import { UNITS } from '@/content/units.ts'
 import { useTitle } from '@/lib/use-title.ts'
+import { LessonToc } from './LessonToc.tsx'
 import { LineMap } from './Shell.tsx'
 import { T } from './Tex.tsx'
+
+export interface LessonSubSection {
+  readonly id: string
+  readonly title: string
+}
 
 export interface LessonSection {
   readonly id: string
   readonly title: string
+  readonly sub?: ReadonlyArray<LessonSubSection>
   readonly body: ReactNode
 }
 
@@ -29,48 +36,52 @@ export function Lesson({
   const previous = UNITS[index - 1]
   const next = UNITS[index + 1]
   const drills = DRILLS.filter((d) => d.unit === path)
+  const tocItems = useMemo(
+    () => [
+      { id: 'overview', title: 'Overview', depth: 1 as const },
+      ...sections.flatMap((s) => [
+        { id: s.id, title: s.title, depth: 1 as const },
+        ...(s.sub ?? []).map((sub) => ({
+          id: sub.id,
+          title: sub.title,
+          depth: 2 as const,
+        })),
+      ]),
+      { id: 'practice', title: 'Practice', depth: 1 as const },
+    ],
+    [sections],
+  )
   useTitle(unit.title)
   return (
     <>
       <LineMap />
-      <div className="mx-auto grid max-w-[1180px] gap-x-12 px-4 sm:px-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
-        <aside className="hidden lg:block">
-          <nav aria-label="On this page" className="sticky top-6 pt-14">
-            <ul className="space-y-2.5 text-[1rem] leading-snug">
-              {sections.map((s) => (
-                <li key={s.id}>
-                  <a href={`#${s.id}`} className="text-soft hover:text-ink">
-                    {s.title}
-                  </a>
-                </li>
-              ))}
-              <li>
-                <a href="#practice" className="text-soft hover:text-ink">
-                  Practice
-                </a>
-              </li>
-            </ul>
-          </nav>
-        </aside>
+      <LessonToc items={tocItems} variant="mobile" />
+      <div className="mx-auto grid max-w-[1180px] gap-x-10 px-4 sm:px-6 lg:grid-cols-[minmax(0,1fr)_14.5rem] xl:grid-cols-[minmax(0,1fr)_16rem]">
         <article className="min-w-0 pt-10 sm:pt-12">
-          <h1 className="text-[2.6rem] sm:text-[3.6rem]">{unit.title}</h1>
-          <p className="mt-4 max-w-[42rem] text-[1.3rem] leading-snug text-pretty">
-            <T>{lead}</T>
-          </p>
-          <p className="mt-4 text-[1rem] text-soft">
-            {unit.marks > 0
-              ? `Worth ${String(unit.marks)} of every 100 marks in ten past finals.`
-              : 'Needed for the labs. Ten past finals gave it no marks of its own.'}
-          </p>
+          <header id="overview" className="scroll-mt-16 lg:scroll-mt-6">
+            <h1 className="text-[2.6rem] sm:text-[3.6rem]">{unit.title}</h1>
+            <p className="mt-4 max-w-[42rem] text-[1.3rem] leading-snug text-pretty">
+              <T>{lead}</T>
+            </p>
+            <p className="mt-4 text-[1rem] text-soft">
+              {unit.marks > 0
+                ? `${String(unit.marks)}% of past final marks.`
+                : 'Lab material (not tested on the written final).'}
+            </p>
+          </header>
           {sections.map((s) => (
-            <section key={s.id} id={s.id} className="mt-14">
+            <section
+              key={s.id}
+              id={s.id}
+              className="mt-14 scroll-mt-16 lg:scroll-mt-6"
+            >
               <h2 className="text-[1.9rem] sm:text-[2.2rem]">{s.title}</h2>
               <div className="mt-4 space-y-5 [&>ol]:max-w-[42rem] [&>p]:max-w-[42rem] [&>ul]:max-w-[42rem]">
                 {s.body}
               </div>
             </section>
           ))}
-          <section id="practice" className="mt-14">
+          <section id="practice" className="mt-14 scroll-mt-16 lg:scroll-mt-6">
             <h2 className="text-[1.9rem] sm:text-[2.2rem]">Practice</h2>
             <DrillLinks drills={drills} />
           </section>
@@ -96,6 +107,9 @@ export function Lesson({
             )}
           </nav>
         </article>
+        <aside className="hidden lg:block">
+          <LessonToc items={tocItems} variant="desktop" />
+        </aside>
       </div>
     </>
   )

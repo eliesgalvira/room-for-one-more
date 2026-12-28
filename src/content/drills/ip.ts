@@ -85,8 +85,8 @@ export const ipDrills: ReadonlyArray<Drill> = [
   {
     id: 'subnet-facts',
     unit: '/ip',
-    title: 'Everything the slash tells you',
-    asks: 'Network, broadcast, hosts',
+    title: 'IPv4 subnet calculation',
+    asks: 'Network address, broadcast address, usable hosts',
     minutes: 5,
     make: (rng) => {
       const length = int(rng, 20, 29)
@@ -141,8 +141,8 @@ export const ipDrills: ReadonlyArray<Drill> = [
   {
     id: 'subnet-plan',
     unit: '/ip',
-    title: 'Divide a block',
-    asks: 'Three subnets of different sizes, largest first',
+    title: 'VLSM subnet planning',
+    asks: 'Allocating three subnets largest first',
     minutes: 7,
     make: (rng) => {
       const base = prefix(`192.168.${String(int(rng, 1, 250))}.0/24`)
@@ -183,8 +183,8 @@ export const ipDrills: ReadonlyArray<Drill> = [
   {
     id: 'forwarding-table',
     unit: '/ip',
-    title: 'Read the forwarding table',
-    asks: 'Next hop for four destinations',
+    title: 'Longest-prefix lookup',
+    asks: 'Selecting the next hop for four destinations',
     minutes: 6,
     make: (rng) => {
       const n = int(rng, 16, 30)
@@ -245,8 +245,8 @@ export const ipDrills: ReadonlyArray<Drill> = [
   {
     id: 'ipv6-short',
     unit: '/ip',
-    title: 'IPv6 by hand',
-    asks: 'Shortest form and a link-local address from a MAC',
+    title: 'IPv6 compression and EUI-64',
+    asks: 'Shortest valid form and link-local address from a MAC',
     minutes: 5,
     make: (rng) => {
       const g = () => int(rng, 1, 0xffff)
@@ -302,11 +302,11 @@ export const ipDrills: ReadonlyArray<Drill> = [
   {
     id: 'ip-theory',
     unit: '/ip',
-    title: 'IP in words',
+    title: 'IP concepts',
     asks: 'Three short questions drawn from six',
     minutes: 5,
     make: (rng) => ({
-      statement: ['Answer as on paper.'],
+      statement: [],
       parts: sample(rng, theory(rng), 3),
     }),
   },

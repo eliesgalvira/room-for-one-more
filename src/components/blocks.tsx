@@ -46,7 +46,7 @@ export function Predict({
                 <span
                   className={`ml-2 font-semibold ${i === answer ? 'text-ok' : 'text-bad'}`}
                 >
-                  {i === answer ? 'Correct' : 'Not this one'}
+                  {i === answer ? 'Correct' : 'Incorrect'}
                 </span>
               )}
             </button>
@@ -71,17 +71,22 @@ export interface WorkedStep {
 
 /** A solution that opens one line at a time. */
 export function Worked({
+  id,
   title,
   problem,
   steps,
 }: {
+  readonly id?: string
   readonly title: string
   readonly problem: string
   readonly steps: ReadonlyArray<WorkedStep>
 }) {
   const [shown, setShown] = useState(0)
   return (
-    <section className="rounded-lg border border-line px-4 py-5 sm:px-6">
+    <section
+      id={id}
+      className="scroll-mt-16 rounded-lg border border-line px-4 py-5 sm:px-6 lg:scroll-mt-6"
+    >
       <h3 className="text-[1.35rem] font-semibold">{title}</h3>
       <p className="mt-2 text-pretty">
         <T>{problem}</T>
@@ -110,7 +115,7 @@ export function Worked({
                 setShown(shown + 1)
               }}
             >
-              {shown === 0 ? 'Show the first step' : 'Next step'}
+              {shown === 0 ? 'First step' : 'Next step'}
             </Button>
             <Button
               onClick={() => {
@@ -126,7 +131,7 @@ export function Worked({
               setShown(0)
             }}
           >
-            Hide the solution
+            Hide steps
           </Button>
         )}
       </div>
@@ -152,17 +157,23 @@ export function ByHeart({ items }: { readonly items: ReadonlyArray<string> }) {
 
 export function Table({
   caption,
+  hideCaption = false,
   head,
   rows,
 }: {
   readonly caption: string
+  readonly hideCaption?: boolean
   readonly head: ReadonlyArray<string>
   readonly rows: ReadonlyArray<ReadonlyArray<string>>
 }) {
   return (
     <div className="scroll-x" role="region" aria-label={caption} tabIndex={0}>
       <table className="num w-full border-collapse text-[1rem] leading-snug">
-        <caption className="pb-2 text-left font-semibold">{caption}</caption>
+        <caption
+          className={hideCaption ? 'sr-only' : 'pb-2 text-left font-semibold'}
+        >
+          {caption}
+        </caption>
         <thead>
           <tr>
             {head.map((h) => (

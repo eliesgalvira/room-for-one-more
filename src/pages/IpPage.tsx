@@ -16,39 +16,42 @@ export function IpPage() {
   return (
     <Lesson
       path="/ip"
-      lead="An IP address says two things at once: which network, and which host inside it. Routers read only the first part, and that is what makes the Internet possible."
+      lead="An IP address encodes both a network prefix and a host inside it. Routers forward packets by matching the longest prefix, keeping routing tables compact across the Internet."
       sections={[
         {
           id: 'subnets',
-          title: 'Reading the slash',
+          title: 'CIDR prefixes and subnets',
           body: (
             <>
               <P>
-                The prefix length says how many bits name the network. All the
-                others are for hosts. With them at 0 you get the network
-                address, with them at 1 the broadcast address, and neither can
-                be given to a host.
+                The prefix length `/n` specifies how many leading bits identify
+                the network; the remaining $32 - n$ bits identify hosts. All
+                host bits set to 0 give the network address and all host bits
+                set to 1 give the broadcast address; neither can be assigned to
+                a host:
               </P>
               <Eq>{tex`\text{hosts} = 2^{32-n} - 2`}</Eq>
               <SubnetFigure />
               <P>
-                By hand, find the octet where the slash falls. Its block size is
-                256 minus the mask in that octet. For a /26 the mask ends in 192
-                and blocks go in steps of 64, so .77 belongs to the block that
-                starts at .64.
+                To compute a subnet by hand, find the octet containing the
+                prefix boundary. Its block size equals 256 minus the mask value
+                in that octet. For a `/26`, the last octet of the mask is 192,
+                so blocks step by $256 - 192 = 64$: address `.77` falls inside
+                the block `.64` to `.127`.
               </P>
             </>
           ),
         },
         {
           id: 'plan',
-          title: 'Dividing a block',
+          title: 'VLSM block allocation',
           body: (
             <>
               <P>
-                Each subnet takes a power of two and must start at a multiple of
-                its own size. Place the largest first and the rest always line
-                up.
+                Every subnet size is a power of two and must start at a multiple
+                of its own size. Allocate the largest subnet first, then work
+                downward so every subsequent block aligns automatically without
+                gaps.
               </P>
               <PlanFigure />
             </>
@@ -56,102 +59,109 @@ export function IpPage() {
         },
         {
           id: 'routes',
-          title: 'The forwarding table',
+          title: 'Longest-prefix forwarding',
           body: (
             <>
               <P>
-                For every packet, the router keeps the lines whose prefix covers
-                the destination and uses the **longest**. Order does not matter.
-                The default route has length 0, so it matches everything and
-                loses to anyone.
+                For each packet, a router finds every route entry whose prefix
+                covers the destination and selects the **longest** matching
+                prefix regardless of table order. The default route `0.0.0.0/0`
+                has length 0, so it matches any destination when no more
+                specific prefix applies.
               </P>
               <Predict
-                question="The table has 172.16.0.0/16 via .2 and 172.16.8.0/24 via .3. Where does a packet for 172.16.9.1 go?"
-                options={['To .2', 'To .3', 'To both, taking turns']}
+                question="A routing table contains 172.16.0.0/16 via .2 and 172.16.8.0/24 via .3. Where does a packet for 172.16.9.1 go?"
+                options={['To .2', 'To .3', 'Alternating between both']}
                 answer={0}
-                why="Only the /16 covers it. The /24 stops at 172.16.8.255."
+                why="Only 172.16.0.0/16 covers 172.16.9.1; the /24 ends at 172.16.8.255."
               />
               <RouteFigure />
               <Table
-                caption="Routes on a Linux machine"
-                head={['Command', 'What it does']}
+                caption="Common Linux routing commands"
+                head={['Command', 'Effect']}
                 rows={[
-                  ['`ip route`', 'Shows the table'],
-                  ['`ip route get 8.8.8.8`', 'Asks which line would be used'],
+                  ['`ip route`', 'Lists the forwarding table'],
+                  [
+                    '`ip route get 8.8.8.8`',
+                    'Shows the selected route and egress interface',
+                  ],
                   [
                     '`ip route add 192.168.50.0/24 via 10.0.0.5`',
-                    'Sends that subnet to a neighbour router',
+                    'Adds a static route via a neighbouring router',
                   ],
                   [
                     '`ip route add default via 10.0.0.1`',
-                    'Sets the gateway of last resort',
+                    'Sets the default gateway',
                   ],
                   [
                     '`sysctl -w net.ipv4.ip_forward=1`',
-                    'Lets the machine forward packets that are not its own',
+                    'Enables IPv4 packet forwarding between interfaces',
                   ],
                 ]}
               />
               <P>
-                The next hop has to lie in a subnet the machine is connected to,
-                or the command is refused. Nobody checks that it is alive. If it
-                never answers ARP, the route stays in the table and the packets
-                go nowhere.
+                The next hop must belong to a directly connected subnet, or
+                Linux rejects the command. Installing a route never verifies
+                that the next hop is reachable; if it fails to answer ARP, the
+                route stays installed while packets fail to deliver.
               </P>
             </>
           ),
         },
         {
           id: 'nat',
-          title: 'NAT and the way back',
+          title: 'NAT and return routes',
           body: (
             <>
               <P>
-                Turning a computer into a router is one command. The first ping
-                then fails, and the reason is nearly always the same: the packet
-                arrived and the answer had nowhere to go.
+                Enabling `ip_forward` turns a host into a router. When the first
+                ping across it times out, the usual cause is asymmetric routing:
+                the request reaches the server, while the server has no route
+                back to the client&apos;s subnet.
               </P>
               <NatFigure />
               <P>
-                NAT hides the problem by lending the address of the gateway. A
-                return route solves it. NAT is also why a server behind it
-                cannot be reached from outside, unless somebody writes a rule
-                for that port.
+                Adding a return route on the server solves routing directly.
+                Source NAT works around missing return routes by rewriting the
+                source address to the gateway&apos;s outside IP, which also
+                prevents external hosts from initiating connections inward
+                without an explicit port-forwarding rule.
               </P>
             </>
           ),
         },
         {
           id: 'dhcp',
-          title: 'Getting an address',
+          title: 'DHCP',
           body: (
             <>
               <TalkFigure talk="dhcp" />
               <P>
-                Broadcasts stop at routers. If the server is in another subnet,
-                a **relay** in the router passes the request on and adds which
-                subnet it came from. A host that gives itself a 169.254 address
-                asked and got no answer.
+                Broadcasts stop at router boundaries. When the DHCP server sits
+                in another subnet, a **DHCP relay** on the router forwards
+                requests as unicast and records the client&apos;s subnet. A
+                `169.254.x.x` link-local address indicates that the host
+                received zero DHCP responses.
               </P>
             </>
           ),
         },
         {
           id: 'dns',
-          title: 'Getting a name',
+          title: 'DNS',
           body: (
             <>
               <TalkFigure talk="dns" />
               <Table
-                caption="Records worth knowing"
-                head={['Record', 'Holds']}
+                caption="Common DNS record types"
+                head={['Record', 'Maps to']}
                 rows={[
-                  ['A', 'IPv4 address of a name'],
-                  ['AAAA', 'IPv6 address of a name'],
-                  ['CNAME', 'Another name for the same thing'],
-                  ['MX', 'Mail server of a domain'],
-                  ['NS', 'Name servers of a domain'],
-                  ['PTR', 'Name of an address'],
+                  ['A', 'IPv4 address of a hostname'],
+                  ['AAAA', 'IPv6 address of a hostname'],
+                  ['CNAME', 'Alias pointing to another hostname'],
+                  ['MX', 'Mail exchanger for a domain'],
+                  ['NS', 'Authoritative name servers for a domain'],
+                  ['PTR', 'Hostname for an IP address (reverse DNS)'],
                 ]}
               />
             </>
@@ -163,19 +173,20 @@ export function IpPage() {
           body: (
             <>
               <P>
-                128 bits, written as eight groups of hexadecimal digits. Leading
-                zeros go away, and the longest run of zero groups becomes `::`,
-                once. Subnets are nearly always a /64, which leaves 64 bits for
-                the host to fill by itself.
+                IPv6 addresses are 128 bits written as eight 16-bit hexadecimal
+                groups. Drop leading zeros in each group and compress the
+                longest run of consecutive zero groups to `::` at most once (if
+                two runs tie, compress the first). LAN subnets are almost always
+                `/64`, leaving 64 bits for the interface identifier.
               </P>
               <V6Figure />
               <List
                 items={[
-                  'Every interface has a **link-local** address, fe80::/10, which never leaves the link.',
-                  'There is no broadcast. **Neighbour Discovery** does the job of ARP with multicast ICMPv6.',
-                  'A router announces the prefix and hosts build their own address from it (SLAAC). DHCPv6 is optional.',
-                  'Routers do not fragment. The source has to find the MTU of the path.',
-                  'The header is a fixed 40 bytes, with no checksum. The hop limit replaces the TTL.',
+                  'Every interface automatically has a **link-local** address in `fe80::/10`, valid only on its local link.',
+                  'IPv6 removes broadcast; **Neighbour Discovery** (multicast ICMPv6) replaces ARP.',
+                  'Routers advertise prefixes so hosts can self-configure addresses via **SLAAC**; DHCPv6 is optional.',
+                  'Intermediate routers never fragment packets; the sender runs Path MTU Discovery.',
+                  'The IPv6 header is a fixed 40 bytes with zero header checksum, and Hop Limit replaces TTL.',
                 ]}
               />
             </>
@@ -187,10 +198,10 @@ export function IpPage() {
           body: (
             <ByHeart
               items={[
-                'Private: 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16.',
-                'DHCP uses UDP 67 at the server and 68 at the client. DNS uses port 53.',
-                'A ping between subnets needs a route in **both** directions.',
-                'Each router lowers the TTL by one. `traceroute` sends packets with TTL 1, 2, 3 and reads who complains.',
+                'Private IPv4 ranges: `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`.',
+                'DHCP uses UDP port 67 (server) and 68 (client). DNS uses port 53.',
+                'End-to-end connectivity across routers requires routes in **both** directions.',
+                'Each router decrements TTL by 1. `traceroute` sends probes with TTL 1, 2, 3 and collects ICMP Time Exceeded replies.',
               ]}
             />
           ),

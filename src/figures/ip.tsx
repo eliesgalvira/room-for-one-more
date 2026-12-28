@@ -37,7 +37,7 @@ export function SubnetFigure() {
   const info = describe(p)
   const bits = Array.from({ length: 32 }, (_, i) => (shown >>> (31 - i)) & 1)
   return (
-    <Figure title="Move the slash">
+    <Figure title="IPv4 prefix and host bits">
       <Canvas
         height={(w) => (w < 560 ? 104 : 48)}
         label={
@@ -133,7 +133,7 @@ export function PlanFigure() {
   const colors = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)']
   const fitsAll = plan.every((r) => r.prefix !== undefined)
   return (
-    <Figure title="Cutting up 10.20.30.0/24">
+    <Figure title="VLSM allocation inside 10.20.30.0/24">
       <Canvas height={64} label="Address space from .0 to .255.">
         {(w) => (
           <>
@@ -271,7 +271,7 @@ export function RouteFigure() {
   const table = ROUTES.filter((r) => !off.includes(r.id))
   const best = ip === undefined ? undefined : lookup(table, ip)
   return (
-    <Figure title="The longest match wins">
+    <Figure title="Longest-prefix route lookup">
       <div className="scroll-x">
         <table className="num w-full border-collapse text-[1rem]">
           <thead>
@@ -345,13 +345,13 @@ export function RouteFigure() {
       <Readings
         items={[
           {
-            label: 'The packet goes to',
+            label: 'Next hop',
             value:
               ip === undefined
-                ? 'type an address'
+                ? 'Enter a valid IPv4 address'
                 : best === undefined
-                  ? 'nowhere, network unreachable'
-                  : (best.via ?? 'the host itself, by ARP'),
+                  ? 'Network unreachable'
+                  : (best.via ?? 'Direct on eth0 (ARP)'),
           },
         ]}
       />
@@ -417,16 +417,16 @@ export function NatFigure() {
   )
   return (
     <Figure
-      title="Out is easy. Back needs a route."
-      note="PC 192.168.50.20 sits behind a gateway whose outside address is 10.0.0.5. The web server is 10.0.0.80."
+      title="Forwarding, NAT, and return routes"
+      note="Client 192.168.50.20 behind gateway 10.0.0.5 talking to server 10.0.0.80."
     >
       <Segmented
-        label="Gateway"
+        label="Gateway mode"
         value={mode}
         options={[
-          { value: 'plain', label: 'Only forwards' },
-          { value: 'nat', label: 'Forwards with NAT' },
-          { value: 'return', label: 'Forwards, server has a return route' },
+          { value: 'plain', label: 'Forward only' },
+          { value: 'nat', label: 'Forward + NAT' },
+          { value: 'return', label: 'Forward + return route' },
         ]}
         onChange={setMode}
       />
@@ -684,7 +684,7 @@ export function V6Figure() {
   const link =
     id === undefined ? undefined : compressV6([0xfe80, 0, 0, 0, ...id])
   return (
-    <Figure title="Write it short, read what it is">
+    <Figure title="IPv6 compression and EUI-64">
       <Controls>
         <TextField
           label="IPv6 address"

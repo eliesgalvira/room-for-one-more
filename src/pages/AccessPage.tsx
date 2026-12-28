@@ -28,71 +28,80 @@ export function AccessPage() {
   return (
     <Lesson
       path="/access"
-      lead="The last few kilometres are the most expensive part of any network, because every home needs its own. The whole subject is about how much of them can be shared."
+      lead="The last few kilometres to each home are the costliest part of any network. Access technologies differ in how they use existing cables and how much of that infrastructure they share."
       sections={[
         {
           id: 'copper',
-          title: 'Copper: many slow channels',
+          title: 'Copper and cable',
           body: (
             <>
               <P>
                 A telephone pair was built for 4 kHz of voice. ADSL uses the
-                frequencies above, cut into tones 4.3125 kHz wide. Each tone
-                carries from 0 to 15 bits per symbol, as many as its own noise
-                allows, and there are 4000 data symbols per second. One more bit
-                on one tone is worth 4 kbit/s.
+                frequencies above that, divided into tones 4.3125 kHz wide. Each
+                tone carries between 0 and 15 bits per symbol depending on its
+                signal-to-noise ratio, at 4000 data symbols per second. Every
+                additional bit loaded onto one tone therefore adds 4000 bit/s (4
+                kbit/s).
               </P>
               <Eq>{tex`R = 4000 \cdot \sum_{\text{tones}} b_i`}</Eq>
               <ToneFigure />
               <P>
-                Loss in copper grows with frequency and with length. That is why
-                ADSL2+, which doubles the band, doubles the rate next to the
-                exchange and gains nothing a few kilometres away. VDSL2 and
-                G.fast go much higher in frequency and only work if fibre
-                already comes close to the building.
+                Attenuation in copper increases with both frequency and loop
+                length. Doubling the spectrum in ADSL2+ (from 1.1 to 2.2 MHz)
+                triples peak throughput close to the exchange, while adding
+                nothing several kilometres out because those high tones fade
+                below the noise floor. VDSL2 and G.fast push to tens or hundreds
+                of megahertz, so they require fibre running to the street
+                cabinet or building first.
               </P>
               <Table
-                caption="Copper and cable"
-                head={['Technology', 'Band', 'Best downstream rate', 'Where']}
+                caption="Copper and cable technologies"
+                head={['Technology', 'Band', 'Peak downstream', 'Deployment']}
                 rows={[
-                  ['ADSL', '1.1 MHz', '8 Mbit/s', 'Exchange, up to about 5 km'],
-                  ['ADSL2+', '2.2 MHz', '24 Mbit/s', 'Exchange, under 2 km'],
+                  ['ADSL', '1.1 MHz', '8 Mbit/s', 'From exchange, up to 5 km'],
+                  [
+                    'ADSL2+',
+                    '2.2 MHz',
+                    '24 Mbit/s',
+                    'From exchange, under 2 km',
+                  ],
                   [
                     'VDSL2',
                     '30 MHz',
-                    '200 Mbit/s, both ways together',
+                    '200 Mbit/s combined',
                     'Street cabinet, hundreds of metres',
                   ],
                   [
                     'G.fast',
                     '106 or 212 MHz',
-                    '1 Gbit/s, both ways together',
+                    '1 Gbit/s combined',
                     'Building, under 250 m',
                   ],
                   [
                     'DOCSIS 3.0',
                     '108 to 1002 MHz',
                     'About 1 Gbit/s, shared',
-                    'Coaxial tree of the TV operator',
+                    'Coaxial neighbourhood tree',
                   ],
                   [
                     'DOCSIS 3.1',
                     'up to 1.2 GHz',
                     '10 Gbit/s, shared',
-                    'Same tree, upstream 1 Gbit/s',
+                    'Coaxial tree, 1 Gbit/s upstream',
                   ],
                   [
                     'DOCSIS 4.0',
                     'up to 1.8 GHz',
                     '10 Gbit/s, shared',
-                    'Same tree, upstream 6 Gbit/s',
+                    'Coaxial tree, 6 Gbit/s upstream',
                   ],
                 ]}
               />
               <P>
-                In a cable network the coaxial tree is shared by a whole
-                neighbourhood. The upstream band sits at the bottom of the
-                spectrum, where noise from every home adds up.
+                In hybrid fibre-coax (HFC) cable networks, an entire
+                neighbourhood shares one coaxial tree. Upstream channels sit at
+                the lowest frequencies, where ingress noise from every connected
+                home adds together.
               </P>
             </>
           ),
@@ -100,98 +109,101 @@ export function AccessPage() {
         {
           id: 'pon',
           title: 'Passive optical networks',
+          sub: [{ id: 'worked-budget', title: 'Optical budget end to end' }],
           body: (
             <>
               <P>
-                {tex`One fibre leaves the exchange (OLT), a piece of glass with no power supply splits the light, and each home (ONT) gets its share. Splitting is where the power goes: dividing by $N$ costs $10\log_{10}N$ decibels, about 3 dB for each doubling.`}
+                {tex`One feeder fibre leaves the exchange (OLT), a passive optical splitter divides the light with zero power supply, and drop fibres reach each home (ONT). Splitting dominates the power budget: dividing light across $N$ outputs costs $10\log_{10}N$ dB, roughly 3 dB every time $N$ doubles.`}
               </P>
               <Eq>
                 {tex`P_{rx} = P_{tx} - 10\log_{10}N - \alpha d - L_{\text{joints}} \qquad C = B\log_2\!\left(1 + 10^{\text{SNR}/10}\right)`}
               </Eq>
               <Predict
-                question="A GPON doubles its homes from 32 to 64. What hurts each home more?"
+                question="A GPON doubles from 32 to 64 homes. Which effect reduces each home's capacity more?"
                 options={[
-                  'The 3 dB lost in the larger splitter',
-                  'Having to share the wavelength with twice as many',
-                  'Both hurt the same',
+                  'The extra 3 dB of splitting loss',
+                  'Sharing the wavelength with twice as many homes',
+                  'Both reduce capacity by the same factor',
                 ]}
                 answer={1}
-                why="At a good SNR, 3 dB take away about 1 bit/s per hertz out of 6 or 8. Sharing with twice as many cuts the rate of each home in half. Try it below."
+                why="At high SNR, losing 3 dB removes roughly 1 bit/s per Hz out of 6 to 8. Sharing the wavelength among twice as many homes cuts each home's share in half."
               />
               <BudgetFigure />
               <Table
-                caption="Three ways to use the same fibre"
+                caption="Optical access architectures"
                 head={['', 'GPON', 'WPON', 'WRPON']}
                 rows={[
                   [
                     'Wavelengths',
-                    'one down, one up, for all',
-                    'one per home and direction',
-                    'one per home and direction',
+                    '1 down, 1 up (shared)',
+                    '1 per home per direction',
+                    '1 per home per direction',
                   ],
                   [
-                    'In the street',
-                    'splitter',
-                    'splitter',
-                    'wavelength router',
+                    'Street device',
+                    'Power splitter',
+                    'Power splitter',
+                    'Wavelength router (AWG)',
                   ],
                   [
                     'Splitting loss',
                     '$10\\log_{10}N$',
                     '$10\\log_{10}N$',
-                    'none',
+                    'None',
                   ],
-                  ['Rate per home', '$C/N$', '$C$', '$C$, with better SNR'],
+                  ['Rate per home', '$C/N$', '$C$', '$C$ (higher SNR)'],
                   [
-                    'Limited by',
-                    'sharing in time',
-                    'wavelengths per fibre',
-                    'wavelengths per fibre',
+                    'Main limit',
+                    'Time sharing',
+                    'Wavelengths per fibre',
+                    'Wavelengths per fibre',
                   ],
                 ]}
               />
               <Worked
-                title="A budget from end to end"
-                problem="32 homes, 8 km from the exchange. Laser 2 dBm, fibre 0.35 dB/km, joints 1.5 dB, noise −32 dBm in 80 GHz. What can a GPON give each home at best?"
+                id="worked-budget"
+                title="Optical budget end to end"
+                problem="32 homes sit 8 km from the exchange. Laser power is 2 dBm, fibre loss is 0.35 dB/km, joints lose 1.5 dB, and receiver noise is −32 dBm over 80 GHz. Find the maximum Shannon rate per home in a GPON."
                 steps={[
                   {
-                    do: 'Power that arrives.',
+                    do: 'Subtract splitting, fibre, and joint losses from the laser power.',
                     eq: tex`P_{rx} = 2 - 10\log_{10}32 - 8\cdot 0.35 - 1.5 = ${tn(RX)}\text{ dBm}`,
                   },
                   {
-                    do: 'Signal over noise, still in decibels.',
-                    eq: tex`\text{SNR} = ${tn(RX)} + 32 = ${tn(SNR)}\text{ dB}`,
+                    do: 'Compute SNR in dB by subtracting the noise floor.',
+                    eq: tex`\text{SNR} = ${tn(RX)} - (-32) = ${tn(SNR)}\text{ dB}`,
                   },
                   {
-                    do: 'Shannon wants it in linear units.',
+                    do: 'Convert SNR to a linear ratio and apply Shannon capacity.',
                     eq: tex`C = 80\log_2(1 + 10^{${tn(SNR / 10, 3)}}) = ${tn(TOTAL)}\text{ Gbit/s}`,
                   },
                   {
-                    do: 'All homes share the wavelength.',
+                    do: 'Divide by 32 because all homes share one wavelength.',
                     eq: tex`${tn(TOTAL)}/32 = ${tn(TOTAL / 32)}\text{ Gbit/s}`,
                   },
                 ]}
               />
               <P>
-                The budget also reads the other way. Fix the distance, and what
-                is left over says how many homes the splitter may feed. Then
-                there is where to put it. With one shared fibre of length $d$
-                and $N$ homes at a distance $D$, the cable to lay is
+                You can also solve the budget for $N$ at a fixed distance $D$ to
+                find the maximum split ratio. Once $N$ is fixed, placing the
+                splitter at distance $d$ from the exchange requires one shared
+                feeder of length $d$ plus $N$ individual drops of length $D -
+                d$:
               </P>
               <Eq>{tex`F = d + N\,(D - d)`}</Eq>
               <P>
-                A splitter close to the homes saves almost all of it. That is
-                why it hangs in the street and not in the exchange.
+                Putting the splitter close to the homes cuts cable length by
+                nearly a factor of $N$, which is why splitters sit in street
+                cabinets near subscribers.
               </P>
               <P>
-                The bit rate is not the speed at which light changes. A
-                modulation with $M$ symbols says $\log_2 M$ bits with each one,
-                so the laser only has to change $R/\log_2 M$ times per second.
-                That number is the **symbol rate**, in baud.
+                When a modulator uses $M$ distinct symbols, each symbol encodes
+                $\log_2 M$ bits. Transmitting at bit rate $R$ therefore requires
+                $R / \log_2 M$ symbol changes per second, called the **symbol
+                rate** (in baud).
               </P>
               <P>
-                With WDM the band is cut into channels. The width of a band
-                given in nanometres is a difference of **frequencies**:
+                {tex`In WDM, an optical band given in wavelengths $[\lambda_{\min}, \lambda_{\max}]$ has bandwidth in hertz equal to the difference of its boundary frequencies:`}
               </P>
               <Eq>
                 {tex`B_{\text{total}} = \frac{c}{\lambda_{\min}} - \frac{c}{\lambda_{\max}}`}
@@ -201,39 +213,43 @@ export function AccessPage() {
         },
         {
           id: 'gem',
-          title: 'Sharing a GPON in time',
+          title: 'GEM time sharing',
+          sub: [{ id: 'worked-gem', title: 'OLT ports for 200 homes' }],
           body: (
             <>
               <P>
-                Downstream, the exchange sends one frame every 125 µs and every
-                home hears all of it. The payload travels in GEM fragments that
-                carry the number of their owner. Each home keeps its own and
-                ignores the rest, so the traffic is encrypted.
+                Downstream, the OLT broadcasts one 125 µs frame (8000 frames per
+                second) that reaches every home. Its payload is divided into
+                equal GEM fragments tagged with their owner&apos;s ID. Each ONT
+                keeps only its own fragments, and downstream traffic is
+                encrypted so neighbours cannot read each other&apos;s frames.
               </P>
               <P>
-                Dimensioning is a chain of roundings. A fragment is worth a
-                fixed rate. A home gets whole fragments, **rounded up**. A port
-                serves whole homes, **rounded down**. Ports are **rounded up**.
+                Dimensioning follows three integer roundings in order: compute
+                one fragment&apos;s rate, round **up** to get whole fragments
+                per home, round **down** to get whole homes per OLT port, and
+                round **up** to get the number of OLT ports.
               </P>
               <GemFigure />
               <Worked
-                title="How many ports for 200 homes?"
-                problem="Frames of 38 400 bytes, 128 fragments, 75 Mbit/s for each of 200 homes."
+                id="worked-gem"
+                title="OLT ports for 200 homes"
+                problem="A 125 µs frame carries 38 400 payload bytes in 128 GEM fragments. Each of 200 homes contracts 75 Mbit/s. How many OLT ports are required?"
                 steps={[
                   {
-                    do: 'Rate of one fragment.',
+                    do: 'Compute the bit rate of one GEM fragment.',
                     eq: tex`\frac{38\,400\cdot 8}{125\ \mu\text{s}\cdot 128} = ${tn(PLAN.granularityMbps)}\text{ Mbit/s}`,
                   },
                   {
-                    do: 'Fragments per home, up.',
+                    do: 'Fragments per home (round up).',
                     eq: tex`\lceil 75/${tn(PLAN.granularityMbps)}\rceil = ${String(PLAN.gemPerUser)}`,
                   },
                   {
-                    do: 'Homes per port, down.',
+                    do: 'Homes per OLT port (round down).',
                     eq: tex`\lfloor 128/${String(PLAN.gemPerUser)}\rfloor = ${String(PLAN.users)}`,
                   },
                   {
-                    do: 'Ports, up.',
+                    do: 'Required OLT ports (round up).',
                     eq: tex`\lceil 200/${String(PLAN.users)}\rceil = ${String(Math.ceil(200 / PLAN.users))}`,
                   },
                 ]}
@@ -243,98 +259,95 @@ export function AccessPage() {
         },
         {
           id: 'upstream',
-          title: 'Coming back up',
+          title: 'Upstream TDMA and ranging',
           body: (
             <>
               <P>
-                Upstream, many lasers aim at one receiver. The exchange hands
-                out time slots, and since homes sit at different distances it
-                first measures the round trip of each one. This **ranging**
-                tells every home how long to wait so that all seem equally far.
+                Upstream, all ONTs transmit on the same wavelength towards a
+                single OLT receiver, so their bursts must arrive in separate
+                time slots (TDMA). Because homes sit at different distances,
+                light takes different times to arrive. During **ranging**, the
+                OLT measures each home&apos;s round-trip delay and assigns an
+                equalisation delay so every home appears equally distant.
               </P>
               <RangingFigure />
               <P>
-                Slots would be wasted on silent homes, so they are assigned
-                dynamically. In **dynamic bandwidth allocation** a home reports
-                how much it has queued, or the exchange deduces it from the
-                slots that come back empty.
+                Fixed slots would sit idle whenever a home is quiet, so the OLT
+                uses **dynamic bandwidth allocation** (DBA). Homes either report
+                their queue lengths explicitly or the OLT infers idle homes from
+                empty slots and reassigns capacity on the fly.
               </P>
             </>
           ),
         },
         {
           id: 'operators',
-          title: 'One line, several operators',
+          title: 'Wholesale access models',
           body: (
             <>
               <P>
-                Nobody digs a second last mile without a good reason. Regulators
-                make the incumbent rent its own, and the question is where the
-                entrant takes over.
+                Because duplicating the last mile is expensive, regulation
+                requires the incumbent operator to rent access to competitors.
+                The models differ in where the entrant takes over the traffic.
               </P>
               <OwnerFigure />
               <P>
-                In an exam answer, name who owns the line, who owns the
-                equipment in the exchange, and where the traffic changes hands.
-                The IP address comes from whoever runs the DHCP server: the
-                operator that sells the service, or the host if the virtual
-                operator has agreed to it.
+                In an exam answer, specify three facts: who owns the subscriber
+                line, who owns the exchange equipment (DSLAM/OLT), and where
+                traffic is handed over. The subscriber&apos;s IP address comes
+                from whoever runs DHCP, usually the retail operator or the host
+                network under a virtual-operator agreement.
               </P>
             </>
           ),
         },
         {
           id: 'choose',
-          title: 'Choosing a technology',
+          title: 'Comparing technologies',
           body: (
             <>
               <Table
-                caption="From slowest to fastest"
-                head={[
-                  'Technology',
-                  'One home gets at best',
-                  'Symmetric or not?',
-                ]}
+                caption="Access technologies and shared channel rates"
+                head={['Technology', 'Channel or per-home rate', 'Symmetry']}
                 rows={[
                   ['ADSL', '8 Mbit/s', 'Always asymmetric'],
                   ['ADSL2+', '24 Mbit/s', 'Always asymmetric'],
-                  [
-                    'VDSL2',
-                    '200 Mbit/s, both ways together',
-                    'Either, by configuration',
-                  ],
+                  ['VDSL2', '200 Mbit/s combined', 'Configurable'],
                   [
                     'DOCSIS 3.0',
-                    'a share of about 1 Gbit/s',
-                    'Either, usually asymmetric',
+                    'Share of ~1 Gbit/s',
+                    'Configurable (usually asymmetric)',
                   ],
                   [
                     'GPON',
-                    'a share of 2.5 Gbit/s',
-                    'Either, by upstream slots',
+                    'Share of 2.5 Gbit/s',
+                    'Configurable via upstream slots',
                   ],
-                  ['DOCSIS 4.0', 'a share of 10 Gbit/s', 'Either'],
-                  ['WPON', 'a whole wavelength', 'Either'],
-                  ['WRPON', 'a whole wavelength, with better SNR', 'Either'],
+                  ['DOCSIS 4.0', 'Share of 10 Gbit/s', 'Configurable'],
+                  ['WPON', 'Full wavelength', 'Configurable'],
+                  ['WRPON', 'Full wavelength (higher SNR)', 'Configurable'],
                 ]}
               />
               <P>
-                The order moves with the number of homes that share. Say what
-                you assume and compare one home with one home.
+                Because DOCSIS and GPON share capacity across subscribers, the
+                exact ranking depends on the split ratio you assume. Always
+                state your assumptions and compare one home against one home.
               </P>
               <P>
-                One pair is disputed. By the capacity they share, GPON beats
-                DOCSIS 3.0, as in the table. The solution to a past question on
-                the most a single user can get puts them the other way round:
-                ADSL, ADSL2+, VDSL, **GPON, DOCSIS 3.0**, DOCSIS 4.0, WPON,
-                WRPON. In an exam give that order, with the figures you assume.
+                Note one exam-key convention for GPON versus DOCSIS 3.0. By
+                shared channel capacity, GPON (2.5 Gbit/s) exceeds DOCSIS 3.0
+                (about 1 Gbit/s), as listed in the table. However, an official
+                past-exam key ordering single-user peak rates places them in the
+                reverse order: ADSL, ADSL2+, VDSL, **GPON, DOCSIS 3.0**, DOCSIS
+                4.0, WPON, WRPON. On an exam, state that order together with the
+                numerical assumptions behind it.
               </P>
               <List
                 items={[
-                  '**Old town, copper in place, no permission to dig:** fibre to the cabinet and VDSL2 for the last stretch.',
-                  '**New buildings:** passive fibre. One feeder, one splitter in the street, one per building.',
-                  '**A company that needs guaranteed symmetric gigabits:** its own fibre or its own wavelength.',
-                  '**Television operator with coaxial cable:** a newer DOCSIS over the same tree, with fibre nodes closer to homes.',
+                  '**Historic centre with existing copper and civil-works restrictions:** FTTC plus VDSL2 over the final copper stretch.',
+                  '**New residential buildings:** GPON with one feeder fibre, a street splitter, and individual building drops.',
+                  '**Enterprise requiring guaranteed symmetric gigabits:** dedicated point-to-point fibre or a dedicated WDM wavelength.',
+                  '**Cable TV operator with an existing coaxial plant:** upgrade to DOCSIS 3.1/4.0 and push fibre nodes closer to homes.',
                 ]}
               />
             </>
@@ -346,12 +359,12 @@ export function AccessPage() {
           body: (
             <ByHeart
               items={[
-                'GPON: 2.488 Gbit/s down at 1490 nm, 1.244 Gbit/s up at 1310 nm. Broadcast television at 1550 nm.',
-                'XG-PON 10 down and 2.5 up. XGS-PON 10 and 10. NG-PON2 four wavelengths of 10. 50G-PON comes next.',
-                'Fibre windows: 850 nm for short multimode links, 1310 nm with least dispersion, 1550 nm with least loss.',
-                'ADSL and ADSL2+ are asymmetric by design. Active point-to-point fibre is symmetric.',
-                'GEM is the GPON encapsulation. T-CONT is the container a home fills upstream, with types that go from fixed to best effort.',
-                'Passive means that nothing between exchange and home needs electricity.',
+                'GPON: 2.488 Gbit/s downstream at 1490 nm, 1.244 Gbit/s upstream at 1310 nm, optional broadcast TV at 1550 nm.',
+                'PON evolution: XG-PON (10 / 2.5 Gbit/s), XGS-PON (10 / 10 Gbit/s), NG-PON2 (4 × 10 Gbit/s), 50G-PON.',
+                'Optical windows: 850 nm (short multimode), 1310 nm (minimum dispersion), 1550 nm (minimum attenuation).',
+                'ADSL and ADSL2+ are asymmetric by design; active point-to-point fibre is symmetric.',
+                'GEM is the GPON encapsulation method; T-CONT is the upstream container allocated to an ONT (types from fixed to best effort).',
+                'Passive means zero electrically powered equipment sits between the OLT and the ONTs.',
               ]}
             />
           ),

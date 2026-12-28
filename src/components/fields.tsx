@@ -82,7 +82,7 @@ export function TimesField({
   return (
     <div>
       <label htmlFor={id} className="mb-1 block text-[0.95rem]">
-        {label} ({unit}), separated by spaces
+        {label} ({unit}, space-separated)
       </label>
       <input
         id={id}

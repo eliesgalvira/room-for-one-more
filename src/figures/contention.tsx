@@ -30,8 +30,8 @@ export function SaturationFigure() {
     10
   return (
     <Figure
-      title="Throughput when everyone always has a packet"
-      note="Saturation model with 8184-bit packets at 1 Mbit/s and three doublings of the window."
+      title="Saturation throughput (Bianchi model)"
+      note="8184-bit payload at 1 Mbit/s with 3 backoff doublings."
     >
       <Canvas
         height={270}
@@ -103,7 +103,7 @@ export function SaturationFigure() {
                 stations
               </text>
               <text x={0} y={262} className="soft">
-                share of time carrying payload
+                normalised throughput
               </text>
             </>
           )
@@ -120,7 +120,7 @@ export function SaturationFigure() {
           onChange={setN}
         />
         <Segmented
-          label="Smallest contention window"
+          label="Initial CWmin"
           value={w0}
           options={[8, 32, 128, 1024].map((v) => ({
             value: v,
@@ -129,7 +129,7 @@ export function SaturationFigure() {
           onChange={setW0}
         />
         <Slider
-          label="Data frames spoiled by noise"
+          label="Frame error rate"
           value={errors}
           min={0}
           max={0.3}
@@ -140,12 +140,10 @@ export function SaturationFigure() {
       </Controls>
       <Readings
         items={curves.flatMap((c) => [
-          { label: `Throughput, ${c.name}`, value: fix(c.now.throughput, 3) },
+          { label: `Throughput (${c.name})`, value: fix(c.now.throughput, 3) },
           {
             label:
-              errors > 0
-                ? 'Time lost to collisions and noise'
-                : 'Time lost to collisions',
+              errors > 0 ? 'Lost to collisions / errors' : 'Lost to collisions',
             value: percent(c.now.collisionShare),
           },
         ])}
@@ -174,7 +172,7 @@ export function JainFigure() {
   const colorOf = (l: string) =>
     l === 'A' ? colors.A : l === 'B' ? colors.B : colors.C
   return (
-    <Figure title="Fairness, one window at a time">
+    <Figure title="Sliding-window Jain index">
       <Canvas
         height={246}
         label={
@@ -277,23 +275,23 @@ export function JainFigure() {
       </div>
       <Controls>
         <TextField
-          label="Or type an order with A, B and C"
+          label="Transmission order (A, B, C)"
           value={text}
           onChange={(v) => {
             setText(v.slice(0, 40))
           }}
         />
         <Slider
-          label="Window"
+          label="Window size"
           value={size}
           min={3}
           max={12}
-          format={(v) => `${String(v)} packets, ${trim(v / 3)} per host`}
+          format={(v) => `${String(v)} packets (${trim(v / 3)} / host)`}
           onChange={setSize}
         />
         {rows.length < 2 ? null : (
           <Slider
-            label="Look at window"
+            label="Selected window"
             value={at}
             min={1}
             max={rows.length}
@@ -338,8 +336,8 @@ export function HiddenFigure() {
   const hidden = apart > range
   return (
     <Figure
-      title="Everyone hears the access point"
-      note="Each circle is the 80 m a station can be heard. Station A sits 50 m to the left of the access point."
+      title="Hidden station range"
+      note="Radio range is 80 m; station A sits 50 m left of the AP."
     >
       <Canvas
         height={(w) => 160 * Math.min(w / 290, 1.7) + 8}
@@ -405,7 +403,7 @@ export function HiddenFigure() {
       </Canvas>
       <Controls>
         <Slider
-          label="Station B from the access point"
+          label="Distance of B from AP"
           value={far}
           min={20}
           max={75}
@@ -427,17 +425,17 @@ export function HiddenFigure() {
       <Readings
         items={[
           {
-            label: 'A and B are',
-            value: `${String(apart)} m apart`,
+            label: 'A-B distance',
+            value: `${String(apart)} m`,
           },
           {
-            label: 'B learns that A is sending from',
-            value: !hidden ? 'the signal of A' : rts ? 'the CTS' : 'nothing',
+            label: 'B detects A via',
+            value: !hidden ? 'A signal' : rts ? 'CTS' : 'Nothing',
             tone: hidden && !rts ? 'bad' : 'ok',
           },
           {
-            label: 'A clash can destroy',
-            value: rts ? 'one RTS' : 'a whole data frame',
+            label: 'Collision loses',
+            value: rts ? 'RTS (20 B)' : 'Full data frame',
           },
         ]}
       />
@@ -450,7 +448,7 @@ export function ChannelFigure() {
   const channels = Array.from({ length: 13 }, (_, i) => i + 1)
   const overlap = Math.max(0, 22 - Math.abs(other - 1) * 5)
   return (
-    <Figure title="Thirteen numbers, three channels">
+    <Figure title="2.4 GHz channel overlap">
       <Canvas
         height={176}
         label={`Channel 1 and channel ${String(other)} overlap by ${String(overlap)} megahertz.`}
@@ -499,7 +497,7 @@ export function ChannelFigure() {
         }}
       </Canvas>
       <Slider
-        label="Channel of the second access point"
+        label="Second AP channel"
         value={other}
         min={1}
         max={13}
@@ -508,9 +506,9 @@ export function ChannelFigure() {
       />
       <Readings
         items={[
-          { label: 'Centres apart', value: `${String((other - 1) * 5)} MHz` },
+          { label: 'Centre spacing', value: `${String((other - 1) * 5)} MHz` },
           {
-            label: 'Shared spectrum',
+            label: 'Overlap',
             value: `${String(overlap)} of 22 MHz`,
             tone: overlap === 0 ? 'ok' : 'bad',
           },
@@ -554,9 +552,9 @@ export function AddressFigure() {
   const [hop, setHop] = useState<keyof typeof HOPS>('up')
   const { bits, rows } = HOPS[hop]
   return (
-    <Figure title="A sends to B">
+    <Figure title="Three-address header fields (A to B)">
       <Segmented
-        label="Hop on the air"
+        label="Wireless hop"
         value={hop}
         options={[
           { value: 'up', label: HOPS.up.label },

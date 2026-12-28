@@ -55,6 +55,8 @@
   --edge: #7c8791;
   --sign: #14181d;
   --brand: #ffc900;
+  --brand-ink: #8a5a00;
+  --brand-rail: var(--brand-ink);
   --link: #1d4fc0;
   --ok: #2a62d8;
   --tol: #cf8400;
@@ -83,6 +85,8 @@
   --edge: #77828c;
   --sign: #1c2126;
   --brand: #ffc900;
+  --brand-ink: #ffc900;
+  --brand-rail: #ffc900;
   --link: #8fb5ff;
   --ok: #4f8cf0;
   --tol: #cf9314;

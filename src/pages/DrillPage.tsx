@@ -50,12 +50,12 @@ function Session({
               {open.includes(i) ? null : (
                 <Button
                   primary={answered(part, answer)}
-                  label={`${answered(part, answer) ? 'Check' : 'Show the solution'}, part ${'abcdefgh'[i] ?? ''}`}
+                  label={`${answered(part, answer) ? 'Check' : 'Show solution'}, part ${'abcdefgh'[i] ?? ''}`}
                   onClick={() => {
                     setOpen([...open, i])
                   }}
                 >
-                  {answered(part, answer) ? 'Check' : 'Show the solution'}
+                  {answered(part, answer) ? 'Check' : 'Show solution'}
                 </Button>
               )}
             </PartView>
@@ -64,7 +64,7 @@ function Session({
       </ol>
       {open.length === problem.parts.length ? (
         <p className="mt-8 text-[1.3rem] font-semibold">
-          {trim(total)} of {problem.parts.length} parts right.
+          {trim(total)} of {problem.parts.length} parts correct.
         </p>
       ) : null}
     </>
