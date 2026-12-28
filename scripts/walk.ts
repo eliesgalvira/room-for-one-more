@@ -128,7 +128,9 @@ async function play(page: Page, where: string) {
       }
     }
   }
-  const buttons = page.locator('main button:enabled:visible')
+  const buttons = page.locator(
+    'main button:enabled:visible, main label:has(input[type=radio])',
+  )
   for (let i = 0; i < Math.min(await buttons.count(), 160); i += 1) {
     const btn = buttons.nth(i)
     const name = (await btn.textContent())?.trim() ?? ''

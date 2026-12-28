@@ -4,6 +4,8 @@ export type Verdict = 'regular' | 'tolerated' | 'discarded'
 
 export interface BucketStep {
   readonly t: number
+  /** Level and last conformance time stored when the packet arrives. */
+  readonly before: { readonly level: number; readonly lct: number }
   /** Level the packet finds, after draining since the last accepted one. */
   readonly found: number
   readonly verdict: Verdict
@@ -21,6 +23,7 @@ export function leakyBucket(
   let level = 0
   let lct = times[0] ?? 0
   return times.map((t) => {
+    const before = { level, lct }
     const found = level - (t - lct)
     const verdict: Verdict =
       found < -EPS
@@ -32,7 +35,7 @@ export function leakyBucket(
       level = Math.max(0, found) + increment
       lct = t
     }
-    return { t, found, verdict, level, lct }
+    return { t, before, found, verdict, level, lct }
   })
 }
 

@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { Canvas } from '@/components/Canvas.tsx'
 import { Figure, Legend, Readings } from '@/components/Figure.tsx'
 import {
   VerdictLabel,
   VerdictLegend,
   VerdictMark,
+  VerdictTag,
 } from '@/components/Verdict.tsx'
 import {
   Actions,
@@ -189,11 +190,13 @@ function BucketPlot({
   steps,
   params,
   until,
+  active,
 }: {
   readonly name: string
   readonly steps: ReadonlyArray<BucketStep>
   readonly params: BucketParams
   readonly until: number
+  readonly active?: BucketStep | undefined
 }) {
   const { t } = useLocale()
   const { increment, limit } = params
@@ -242,7 +245,7 @@ function BucketPlot({
                   y2={y(v)}
                   stroke="var(--line)"
                 />
-                <text x={40} y={y(v) + 5} textAnchor="end" className="soft">
+                <text x={37} y={y(v) + 5} textAnchor="end" className="soft">
                   {v}
                 </text>
               </g>
@@ -265,6 +268,16 @@ function BucketPlot({
             <text x={w - 16} y={y(limit) - 6} textAnchor="end" className="halo">
               L = {trim(limit)}
             </text>
+            {active === undefined ? null : (
+              <circle
+                cx={x(active.t)}
+                cy={y(Math.max(0, active.found))}
+                r="10"
+                fill="none"
+                stroke="var(--ink)"
+                strokeWidth="2"
+              />
+            )}
             {steps.map((s) => (
               <VerdictMark
                 key={s.t}
@@ -303,6 +316,306 @@ function BucketPlot({
   )
 }
 
+const VERDICTS = ['regular', 'tolerated', 'discarded'] as const
+
+const VERDICT_STROKE = {
+  regular: 'var(--ok)',
+  tolerated: 'var(--tol)',
+  discarded: 'var(--bad)',
+} as const
+
+/** Space kept for each line of text in the flow, and inside its boxes. */
+const LINE = 20
+const PAD = 12
+
+interface Box {
+  readonly x: number
+  readonly y: number
+  readonly w: number
+  readonly h: number
+}
+
+interface FlowLayout {
+  readonly wide: boolean
+  readonly height: number
+  readonly memory: Box
+  readonly arrival: Box
+  readonly branches: Readonly<Record<Verdict, Box>>
+}
+
+const boxHeight = (lines: number) => lines * LINE + 18
+
+/** Three columns when they fit, one under the other when they do not. */
+function flowLayout(width: number, active: Verdict): FlowLayout {
+  const wide = width >= 540
+  const tall = (v: Verdict) => boxHeight(v === active ? 5.5 : 3)
+  if (wide) {
+    const col = (width - 25 - 2 * 16) / 3
+    const at = (i: number) => 24 + i * (col + 16)
+    const head = boxHeight(3)
+    const branch = (v: Verdict, i: number): Box => ({
+      x: at(i),
+      y: head + 68,
+      w: col,
+      h: tall(v),
+    })
+    return {
+      wide,
+      height: head + 68 + boxHeight(5.5) + 22,
+      memory: { x: 24, y: 1, w: col - 24, h: head },
+      arrival: { x: at(1), y: 1, w: 2 * col + 16, h: head },
+      branches: {
+        regular: branch('regular', 0),
+        tolerated: branch('tolerated', 1),
+        discarded: branch('discarded', 2),
+      },
+    }
+  }
+  const memory = { x: 1, y: 1, w: width - 21, h: boxHeight(2) }
+  const arrival = { ...memory, y: memory.h + 27, h: boxHeight(3) }
+  const under = (above: Box, v: Verdict): Box => ({
+    x: 25,
+    y: above.y + above.h + 36,
+    w: width - 45,
+    h: tall(v),
+  })
+  const regular = under(arrival, 'regular')
+  const tolerated = under(regular, 'tolerated')
+  const discarded = under(tolerated, 'discarded')
+  return {
+    wide,
+    height: discarded.y + discarded.h + 1,
+    memory,
+    arrival,
+    branches: { regular, tolerated, discarded },
+  }
+}
+
+/** The first text that fits in `room` pixels, else the last one. */
+function fit(room: number, ...texts: ReadonlyArray<string>): string {
+  const wide = (s: string) =>
+    [...s].reduce((sum, c) => sum + (c === ' ' ? 3.5 : 8), 0)
+  return texts.find((s) => wide(s) <= room) ?? texts.at(-1) ?? ''
+}
+
+function FlowBox({
+  box,
+  stroke = 'var(--ink)',
+  on = true,
+}: {
+  readonly box: Box
+  readonly stroke?: string
+  readonly on?: boolean
+}) {
+  return (
+    <rect
+      x={box.x}
+      y={box.y}
+      width={box.w}
+      height={box.h}
+      rx="6"
+      fill={on ? 'var(--raised)' : 'none'}
+      stroke={on ? stroke : 'var(--edge)'}
+      strokeWidth={on ? 2 : 1}
+    />
+  )
+}
+
+function Wire({ d, on = true }: { readonly d: string; readonly on?: boolean }) {
+  return (
+    <path
+      d={d}
+      fill="none"
+      stroke={on ? 'var(--ink)' : 'var(--edge)'}
+      strokeWidth={on ? 2 : 1}
+      strokeLinejoin="round"
+      strokeLinecap="round"
+    />
+  )
+}
+
+const HEAD = {
+  down: 'm-5-6 5 6 5-6',
+  right: 'm-6-5 6 5-6 5',
+  left: 'm6-5-6 5 6 5',
+}
+
+/** The path of one packet through the algorithm, back to the stored state. */
+function BucketFlow({
+  step,
+  params,
+}: {
+  readonly step: BucketStep
+  readonly params: BucketParams
+}) {
+  const { t } = useLocale()
+  const { before, verdict } = step
+  const at = trim(step.t, 4)
+  const found = tell(step.found, [0, params.limit])
+  const limit = trim(params.limit, 9)
+  const level = trim(step.level, 4)
+  const leaves = t('Deixa', 'Deja', 'Leaves')
+  const arrives = t(
+    'Arriba paquet a t',
+    'Llega paquete en t',
+    'Packet arrives at t',
+  )
+  const branches: Readonly<
+    Record<
+      Verdict,
+      {
+        readonly when: string
+        readonly test: string
+        readonly level: string
+        readonly lct: string
+        readonly sum: string
+      }
+    >
+  > = {
+    regular: {
+      when: "X' < 0",
+      test: `${found} < 0`,
+      level: 'X = I',
+      lct: 'LCT = t',
+      sum: `X = ${level}`,
+    },
+    tolerated: {
+      when: "0 ≤ X' ≤ L",
+      test: `0 ≤ ${found} ≤ ${limit}`,
+      level: "X = X' + I",
+      lct: 'LCT = t',
+      sum: `X = ${found} + ${trim(params.increment, 4)} = ${level}`,
+    },
+    discarded: {
+      when: "X' > L",
+      test: `${found} > ${limit}`,
+      level: 'X = X',
+      lct: t('LCT sense canvis', 'LCT sin cambios', 'LCT unchanged'),
+      sum: `X = ${level}`,
+    },
+  }
+  return (
+    <Canvas
+      height={(w) => flowLayout(w, verdict).height}
+      label={`t = ${at}: X' = ${found}, ${verdictName(verdict, t)}, X = ${level}, LCT = ${trim(step.lct, 4)}`}
+    >
+      {(w) => {
+        const {
+          wide,
+          height,
+          memory,
+          arrival,
+          branches: boxes,
+        } = flowLayout(w, verdict)
+        const row = (box: Box, line: number) => box.y + 24 + line * LINE
+        const middle = memory.y + memory.h / 2
+        const enter = (b: Box) =>
+          wide
+            ? `M${String(boxes.tolerated.x + 19)} ${String(arrival.y + arrival.h)}v18H${String(b.x + 19)}V${String(b.y - 2)}${HEAD.down}`
+            : `M10 ${String(arrival.y + arrival.h)}V${String(b.y + 19)}H${String(b.x - 2)}${HEAD.right}`
+        const back = (b: Box) =>
+          wide
+            ? `M${String(b.x + 19)} ${String(b.y + b.h)}V${String(height - 3)}H5V${String(middle)}H${String(memory.x - 2)}${HEAD.right}`
+            : `M${String(b.x + b.w)} ${String(b.y + 19)}H${String(w - 5)}V${String(middle)}H${String(memory.x + memory.w + 2)}${HEAD.left}`
+        return (
+          <>
+            {[...VERDICTS.filter((v) => v !== verdict), verdict].map((v) => (
+              <g key={v}>
+                <Wire d={enter(boxes[v])} on={v === verdict} />
+                <Wire d={back(boxes[v])} on={v === verdict} />
+              </g>
+            ))}
+            <Wire
+              d={
+                wide
+                  ? `M${String(memory.x + memory.w)} ${String(middle)}H${String(arrival.x - 2)}${HEAD.right}`
+                  : `M20 ${String(memory.y + memory.h)}V${String(arrival.y - 2)}${HEAD.down}`
+              }
+            />
+            <FlowBox box={memory} />
+            <text x={memory.x + PAD} y={row(memory, 0)} className="strong">
+              {t('Memòria', 'Memoria', 'Memory')}
+            </text>
+            <text x={memory.x + PAD} y={row(memory, 1)}>
+              X = {trim(before.level, 4)}
+            </text>
+            <text
+              x={memory.x + (wide ? PAD : memory.w / 2)}
+              y={row(memory, wide ? 2 : 1)}
+            >
+              LCT = {trim(before.lct, 4)}
+            </text>
+            <FlowBox box={arrival} />
+            <text x={arrival.x + PAD} y={row(arrival, 0)} className="strong">
+              {fit(arrival.w - 2 * PAD, `${arrives} = ${at}`, `t = ${at}`)}
+            </text>
+            <text x={arrival.x + PAD} y={row(arrival, 1)}>
+              {t('Troba', 'Encuentra', 'Finds')} X' = X − (t − LCT)
+            </text>
+            <text x={arrival.x + PAD} y={row(arrival, 2)} className="strong">
+              {fit(
+                arrival.w - 2 * PAD,
+                `X' = ${trim(before.level, 4)} − (${at} − ${trim(before.lct, 4)}) = ${found}`,
+                `X' = ${found}`,
+              )}
+            </text>
+            {VERDICTS.map((v) => {
+              const on = v === verdict
+              const box = boxes[v]
+              const branch = branches[v]
+              const x = box.x + PAD
+              const tone = on ? undefined : 'soft'
+              return (
+                <g key={v}>
+                  <FlowBox box={box} on={on} stroke={VERDICT_STROKE[v]} />
+                  <text
+                    x={wide ? box.x + 30 : box.x}
+                    y={box.y - (wide ? 30 : 9)}
+                    className={tone}
+                  >
+                    {branch.when}
+                  </text>
+                  <VerdictTag verdict={v} x={box.x + 19} y={row(box, 0)} />
+                  <text x={x} y={row(box, 1)} className={tone}>
+                    {leaves} {branch.level}
+                  </text>
+                  <text x={x} y={row(box, 2)} className={tone}>
+                    {branch.lct}
+                  </text>
+                  {on ? (
+                    <>
+                      <text
+                        x={box.x + (wide ? 30 : 84)}
+                        y={box.y - (wide ? 11 : 9)}
+                        className="strong"
+                      >
+                        {fit(box.w - (wide ? 30 : 84), branch.test, '')}
+                      </text>
+                      <line
+                        x1={x}
+                        x2={box.x + box.w - PAD}
+                        y1={row(box, 2) + 11}
+                        y2={row(box, 2) + 11}
+                        stroke="var(--line)"
+                      />
+                      <text x={x} y={row(box, 3.5)} className="strong">
+                        {fit(box.w - 2 * PAD, branch.sum, `X = ${level}`)}
+                      </text>
+                      <text x={x} y={row(box, 4.5)} className="strong">
+                        LCT = {trim(step.lct, 4)}
+                      </text>
+                    </>
+                  ) : null}
+                </g>
+              )
+            })}
+          </>
+        )
+      }}
+    </Canvas>
+  )
+}
+
 const cell = 'border-b border-line py-1.5 pr-4'
 
 /** The table to write on paper, one packet per row. */
@@ -311,13 +624,20 @@ function BucketTable({
   limit,
   second,
   secondLimit,
+  active,
+  onPick,
 }: {
   readonly steps: ReadonlyArray<BucketStep>
   readonly limit: number
   readonly second: ReadonlyArray<BucketStep> | undefined
   readonly secondLimit: number
+  /** Row under inspection. Without it the rows cannot be picked. */
+  readonly active: number | undefined
+  readonly onPick: (index: number) => void
 }) {
   const { t } = useLocale()
+  const group = useId()
+  const arrivalHead = t('Arribada', 'Llegada', 'Arrival')
   const verdictHead = t('Veredicte', 'Veredicto', 'Verdict')
   const leavesHead = t('Deixa X', 'Deja X', 'Leaves X')
   return (
@@ -331,7 +651,7 @@ function BucketTable({
         <thead>
           <tr className="text-left">
             {[
-              t('Arribada', 'Llegada', 'Arrival'),
+              arrivalHead,
               t("Troba X'", "Encuentra X'", "Finds X'"),
               verdictHead,
               leavesHead,
@@ -359,8 +679,40 @@ function BucketTable({
           {steps.map((s, i) => {
             const other = second?.[i]
             return (
-              <tr key={s.t}>
-                <td className={cell}>{trim(s.t, 4)}</td>
+              <tr
+                key={s.t}
+                className={
+                  active === undefined
+                    ? undefined
+                    : 'cursor-pointer hover:bg-raised has-checked:bg-raised'
+                }
+                onClick={
+                  active === undefined
+                    ? undefined
+                    : () => {
+                        onPick(i)
+                      }
+                }
+              >
+                <td className={cell}>
+                  {active === undefined ? (
+                    trim(s.t, 4)
+                  ) : (
+                    <label className="relative ml-1.25 inline-block min-w-9 cursor-pointer rounded-md border border-edge px-2 text-center has-checked:border-brand has-checked:bg-brand has-checked:font-semibold has-checked:text-[#14181d] has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-link">
+                      <input
+                        type="radio"
+                        name={group}
+                        className="sr-only"
+                        aria-label={`${arrivalHead} ${trim(s.t, 4)} ms`}
+                        checked={i === active}
+                        onChange={() => {
+                          onPick(i)
+                        }}
+                      />
+                      {trim(s.t, 4)}
+                    </label>
+                  )}
+                </td>
                 <td className={cell}>{tell(s.found, [0, limit])}</td>
                 <td className={cell}>
                   <VerdictLabel verdict={s.verdict} />
@@ -403,7 +755,13 @@ export function BucketFigure({ dual = false }: { readonly dual?: boolean }) {
   const [peak, setPeak] = useState<BucketParams>({ increment: 4, limit: 3 })
   const [slow, setSlow] = useState<BucketParams>({ increment: 6, limit: 10 })
   const [shown, setShown] = useState(START.length)
+  const [picked, setPicked] = useState(START.length - 1)
+  const show = (count: number) => {
+    setShown(count)
+    setPicked(count - 1)
+  }
   const steps = leakyBucket(times, peak.increment, peak.limit).slice(0, shown)
+  const active = dual ? undefined : steps[picked]
   const second = dual
     ? leakyBucket(times, slow.increment, slow.limit).slice(0, shown)
     : undefined
@@ -443,6 +801,7 @@ export function BucketFigure({ dual = false }: { readonly dual?: boolean }) {
         steps={steps}
         params={peak}
         until={until}
+        active={active}
       />
       {second === undefined ? null : (
         <BucketPlot
@@ -460,7 +819,7 @@ export function BucketFigure({ dual = false }: { readonly dual?: boolean }) {
         <Button
           primary
           onClick={() => {
-            setShown(shown >= times.length ? 1 : shown + 1)
+            show(shown >= times.length ? 1 : shown + 1)
           }}
         >
           {shown >= times.length
@@ -470,18 +829,21 @@ export function BucketFigure({ dual = false }: { readonly dual?: boolean }) {
         {shown < times.length ? (
           <Button
             onClick={() => {
-              setShown(times.length)
+              show(times.length)
             }}
           >
             {t("Mostra'ls tots", 'Mostrar todos', 'Show all')}
           </Button>
         ) : null}
       </Actions>
+      {active === undefined ? null : <BucketFlow step={active} params={peak} />}
       <BucketTable
         steps={steps}
         limit={peak.limit}
         second={second}
         secondLimit={slow.limit}
+        active={dual ? undefined : picked}
+        onPick={setPicked}
       />
       <TimesField
         label={t(
@@ -493,7 +855,7 @@ export function BucketFigure({ dual = false }: { readonly dual?: boolean }) {
         value={times}
         onChange={(nextTimes) => {
           setTimes(nextTimes)
-          setShown(nextTimes.length)
+          show(nextTimes.length)
         }}
       />
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">

@@ -69,6 +69,18 @@ describe('leaky bucket', () => {
     expect(accepted(leakyBucket(times, i, l))).toEqual(expected)
   })
 
+  it('stores what the last accepted packet left', () => {
+    const steps = leakyBucket([2, 4, 5, 13], 4, 1)
+    expect(
+      steps.map((s) => [s.before.level, s.before.lct, s.found, s.verdict]),
+    ).toEqual([
+      [0, 2, 0, 'tolerated'],
+      [4, 2, 2, 'discarded'],
+      [4, 2, 1, 'tolerated'],
+      [5, 5, -3, 'regular'],
+    ])
+  })
+
   it('keeps the memory of two buckets apart', () => {
     const steps = dualBucket(
       [0, 2, 3, 8],

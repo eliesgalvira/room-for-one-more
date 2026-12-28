@@ -60,6 +60,27 @@ export function VerdictMark({
   )
 }
 
+/** Mark and name inside an SVG, with `x` at the centre of the mark. */
+export function VerdictTag({
+  verdict,
+  x,
+  y,
+}: {
+  readonly verdict: Verdict
+  readonly x: number
+  readonly y: number
+}) {
+  const { locale } = useLocale()
+  return (
+    <>
+      <VerdictMark verdict={verdict} x={x} y={y - 5} />
+      <text x={x + 14} y={y} className="strong">
+        {NAMES[locale][verdict]}
+      </text>
+    </>
+  )
+}
+
 export function VerdictLabel({
   verdict,
   name,
