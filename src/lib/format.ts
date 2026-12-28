@@ -14,19 +14,12 @@ export function trim(value: number, digits = 2): string {
   )
 }
 
-/** Four decimals, or more when they would hide which side of a limit. */
-export function tell(value: number, limits: ReadonlyArray<number>): string {
-  let digits = 4
-  while (
-    digits < 9 &&
-    limits.some(
-      (l) =>
-        Math.abs(value - l) > 1e-9 && trim(value, digits) === trim(l, digits),
-    )
-  ) {
-    digits += 1
-  }
-  return trim(value, digits)
+/**
+ * As fine as the engines compare, so a sum or a limit on screen holds with the
+ * numbers beside it.
+ */
+export function exact(value: number): string {
+  return trim(value, 9)
 }
 
 export function percent(value: number, digits = 1): string {

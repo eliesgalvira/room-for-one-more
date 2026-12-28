@@ -26,7 +26,7 @@ import {
 import type { BucketParams, BucketStep, Verdict } from '@/domain/policing.ts'
 import { meanRate, peakRate, rateSegments } from '@/domain/rates.ts'
 import { inkOn } from '@/lib/color.ts'
-import { plural, tell, trim } from '@/lib/format.ts'
+import { exact, plural, trim } from '@/lib/format.ts'
 import { useLocale } from '@/lib/locale-context.ts'
 import { linear, ticks } from '@/lib/scale.ts'
 
@@ -205,9 +205,9 @@ function BucketPlot({
     <Canvas
       height={232}
       label={t(
-        `${name}: nivell de la galleda al llarg del temps amb tolerància ${trim(limit)} ms.`,
-        `${name}: nivel de la cubeta a lo largo del tiempo con tolerancia ${trim(limit)} ms.`,
-        `${name}: bucket level over time with tolerance ${trim(limit)} ms.`,
+        `${name}: nivell de la galleda al llarg del temps amb tolerància ${exact(limit)} ms.`,
+        `${name}: nivel de la cubeta a lo largo del tiempo con tolerancia ${exact(limit)} ms.`,
+        `${name}: bucket level over time with tolerance ${exact(limit)} ms.`,
       )}
     >
       {(w) => {
@@ -266,7 +266,7 @@ function BucketPlot({
               strokeLinejoin="round"
             />
             <text x={w - 16} y={y(limit) - 6} textAnchor="end" className="halo">
-              L = {trim(limit)}
+              L = {exact(limit)}
             </text>
             {active === undefined ? null : (
               <circle
@@ -288,7 +288,7 @@ function BucketPlot({
             ))}
             {steps
               .filter((s, i) => {
-                const wide = (t0: number) => trim(t0, 4).length * 8
+                const wide = (t0: number) => exact(t0).length * 8
                 const before = steps[i - 1]?.t
                 return (
                   before === undefined ||
@@ -303,7 +303,7 @@ function BucketPlot({
                   textAnchor="middle"
                   className="soft"
                 >
-                  {trim(s.t, 4)}
+                  {exact(s.t)}
                 </text>
               ))}
             <text x={w - 14} y={224} textAnchor="end" className="soft">
@@ -441,7 +441,7 @@ const HEAD = {
 }
 
 /** The path of one packet through the algorithm, back to the stored state. */
-function BucketFlow({
+export function BucketFlow({
   step,
   params,
 }: {
@@ -450,10 +450,10 @@ function BucketFlow({
 }) {
   const { t } = useLocale()
   const { before, verdict } = step
-  const at = trim(step.t, 4)
-  const found = tell(step.found, [0, params.limit])
-  const limit = trim(params.limit, 9)
-  const level = trim(step.level, 4)
+  const at = exact(step.t)
+  const found = exact(step.found)
+  const limit = exact(params.limit)
+  const level = exact(step.level)
   const leaves = t('Deixa', 'Deja', 'Leaves')
   const arrives = t(
     'Arriba paquet a t',
@@ -484,7 +484,7 @@ function BucketFlow({
       test: `0 ≤ ${found} ≤ ${limit}`,
       level: "X = X' + I",
       lct: 'LCT = t',
-      sum: `X = ${found} + ${trim(params.increment, 4)} = ${level}`,
+      sum: `X = ${found} + ${exact(params.increment)} = ${level}`,
     },
     discarded: {
       when: "X' > L",
@@ -497,7 +497,7 @@ function BucketFlow({
   return (
     <Canvas
       height={(w) => flowLayout(w, verdict).height}
-      label={`t = ${at}: X' = ${found}, ${verdictName(verdict, t)}, X = ${level}, LCT = ${trim(step.lct, 4)}`}
+      label={`t = ${at}: X' = ${found}, ${verdictName(verdict, t)}, X = ${level}, LCT = ${exact(step.lct)}`}
     >
       {(w) => {
         const {
@@ -537,13 +537,13 @@ function BucketFlow({
               {t('Memòria', 'Memoria', 'Memory')}
             </text>
             <text x={memory.x + PAD} y={row(memory, 1)}>
-              X = {trim(before.level, 4)}
+              X = {exact(before.level)}
             </text>
             <text
               x={memory.x + (wide ? PAD : memory.w / 2)}
               y={row(memory, wide ? 2 : 1)}
             >
-              LCT = {trim(before.lct, 4)}
+              LCT = {exact(before.lct)}
             </text>
             <FlowBox box={arrival} />
             <text x={arrival.x + PAD} y={row(arrival, 0)} className="strong">
@@ -555,7 +555,7 @@ function BucketFlow({
             <text x={arrival.x + PAD} y={row(arrival, 2)} className="strong">
               {fit(
                 arrival.w - 2 * PAD,
-                `X' = ${trim(before.level, 4)} − (${at} − ${trim(before.lct, 4)}) = ${found}`,
+                `X' = ${exact(before.level)} − (${at} − ${exact(before.lct)}) = ${found}`,
                 `X' = ${found}`,
               )}
             </text>
@@ -602,7 +602,7 @@ function BucketFlow({
                         {fit(box.w - 2 * PAD, branch.sum, `X = ${level}`)}
                       </text>
                       <text x={x} y={row(box, 4.5)} className="strong">
-                        LCT = {trim(step.lct, 4)}
+                        LCT = {exact(step.lct)}
                       </text>
                     </>
                   ) : null}
@@ -619,18 +619,14 @@ function BucketFlow({
 const cell = 'border-b border-line py-1.5 pr-4'
 
 /** The table to write on paper, one packet per row. */
-function BucketTable({
+export function BucketTable({
   steps,
-  limit,
   second,
-  secondLimit,
   active,
   onPick,
 }: {
   readonly steps: ReadonlyArray<BucketStep>
-  readonly limit: number
   readonly second: ReadonlyArray<BucketStep> | undefined
-  readonly secondLimit: number
   /** Row under inspection. Without it the rows cannot be picked. */
   readonly active: number | undefined
   readonly onPick: (index: number) => void
@@ -696,39 +692,37 @@ function BucketTable({
               >
                 <td className={cell}>
                   {active === undefined ? (
-                    trim(s.t, 4)
+                    exact(s.t)
                   ) : (
                     <label className="relative ml-1.25 inline-block min-w-9 cursor-pointer rounded-md border border-edge px-2 text-center has-checked:border-brand has-checked:bg-brand has-checked:font-semibold has-checked:text-[#14181d] has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-link">
                       <input
                         type="radio"
                         name={group}
                         className="sr-only"
-                        aria-label={`${arrivalHead} ${trim(s.t, 4)} ms`}
+                        aria-label={`${arrivalHead} ${exact(s.t)} ms`}
                         checked={i === active}
                         onChange={() => {
                           onPick(i)
                         }}
                       />
-                      {trim(s.t, 4)}
+                      {exact(s.t)}
                     </label>
                   )}
                 </td>
-                <td className={cell}>{tell(s.found, [0, limit])}</td>
+                <td className={cell}>{exact(s.found)}</td>
                 <td className={cell}>
                   <VerdictLabel verdict={s.verdict} />
                 </td>
-                <td className={cell}>{trim(s.level, 4)}</td>
-                <td className={cell}>{trim(s.lct, 4)}</td>
+                <td className={cell}>{exact(s.level)}</td>
+                <td className={cell}>{exact(s.lct)}</td>
                 {other === undefined ? null : (
                   <>
-                    <td className={cell}>
-                      {tell(other.found, [0, secondLimit])}
-                    </td>
+                    <td className={cell}>{exact(other.found)}</td>
                     <td className={cell}>
                       <VerdictLabel verdict={other.verdict} />
                     </td>
-                    <td className={cell}>{trim(other.level, 4)}</td>
-                    <td className={cell}>{trim(other.lct, 4)}</td>
+                    <td className={cell}>{exact(other.level)}</td>
+                    <td className={cell}>{exact(other.lct)}</td>
                     <td className={`${cell} font-semibold`}>
                       {s.verdict !== 'discarded' &&
                       other.verdict !== 'discarded'
@@ -839,9 +833,7 @@ export function BucketFigure({ dual = false }: { readonly dual?: boolean }) {
       {active === undefined ? null : <BucketFlow step={active} params={peak} />}
       <BucketTable
         steps={steps}
-        limit={peak.limit}
         second={second}
-        secondLimit={slow.limit}
         active={dual ? undefined : picked}
         onPick={setPicked}
       />
@@ -914,7 +906,7 @@ export function BucketFigure({ dual = false }: { readonly dual?: boolean }) {
               'Siguiente aceptado desde',
               'Next accepted from',
             ),
-            value: `${trim(from, 6)} ms`,
+            value: `${exact(from)} ms`,
             tone: 'tol',
           },
           {
@@ -925,7 +917,7 @@ export function BucketFigure({ dual = false }: { readonly dual?: boolean }) {
                   'Regular in both after',
                 )
               : t('Regular després de', 'Regular después de', 'Regular after'),
-            value: `${trim(after, 6)} ms`,
+            value: `${exact(after)} ms`,
             tone: 'ok',
           },
         ]}
