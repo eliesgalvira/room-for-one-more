@@ -12,44 +12,80 @@ import { maxMinFair, ringFairness } from '@/domain/fair.ts'
 import type { Protection, RingFlow } from '@/domain/fair.ts'
 import { inkOn } from '@/lib/color.ts'
 import { trim } from '@/lib/format.ts'
+import { useLocale } from '@/lib/locale-context.ts'
 
 const COLORS = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)'] as const
 
 /** Three links in a row and the rounds that fill them. */
 export function FillFigure() {
+  const { t } = useLocale()
   const [round, setRound] = useState(0)
   const [weight, setWeight] = useState(1)
   const [middle, setMiddle] = useState(6)
   const links = [
-    { id: 'A to B', capacity: 10 },
-    { id: 'B to C', capacity: middle },
-    { id: 'C to D', capacity: 12 },
+    { id: 'AB', label: t('A a B', 'A a B', 'A to B'), capacity: 10 },
+    { id: 'BC', label: t('B a C', 'B a C', 'B to C'), capacity: middle },
+    { id: 'CD', label: t('C a D', 'C a D', 'C to D'), capacity: 12 },
   ]
   const flows = [
-    { id: 'red', name: 'Flow 1', links: ['A to B'], weight: 1 },
+    {
+      id: 'red',
+      name: t('Flux 1', 'Flujo 1', 'Flow 1'),
+      links: ['AB'],
+      weight: 1,
+    },
     {
       id: 'long',
-      name: 'Flow 2',
-      links: ['A to B', 'B to C', 'C to D'],
+      name: t('Flux 2', 'Flujo 2', 'Flow 2'),
+      links: ['AB', 'BC', 'CD'],
       weight,
     },
-    { id: 'mid', name: 'Flow 3', links: ['B to C'], weight: 1 },
-    { id: 'end', name: 'Flow 4', links: ['C to D'], weight: 1 },
+    {
+      id: 'mid',
+      name: t('Flux 3', 'Flujo 3', 'Flow 3'),
+      links: ['BC'],
+      weight: 1,
+    },
+    {
+      id: 'end',
+      name: t('Flux 4', 'Flujo 4', 'Flow 4'),
+      links: ['CD'],
+      weight: 1,
+    },
   ]
+  const linkLabel = (id: string) => links.find((l) => l.id === id)?.label ?? id
   const { rounds } = maxMinFair(links, flows)
   const at = Math.min(round, rounds.length)
   const fixed = new Map(
     rounds.slice(0, at).flatMap((r) => r.fixed.map((f) => [f.id, f.rate])),
   )
   const current = rounds[at - 1]
+  const settledSummary = flows
+    .filter((f) => fixed.has(f.id))
+    .map((f) => {
+      const r = trim(fixed.get(f.id) ?? 0)
+      return t(
+        `${f.name} obté ${r} Gbit/s`,
+        `${f.name} obtiene ${r} Gbit/s`,
+        `${f.name} gets ${r} Gbit/s`,
+      )
+    })
+    .join(', ')
   return (
-    <Figure title="Max-min allocation step by step">
+    <Figure
+      title={t(
+        'Assignació max-min pas a pas',
+        'Asignación max-min paso a paso',
+        'Max-min allocation step by step',
+      )}
+    >
       <Canvas
         height={236}
-        label={`Round ${String(at)} of ${String(rounds.length)}. ${flows
-          .filter((f) => fixed.has(f.id))
-          .map((f) => `${f.name} gets ${trim(fixed.get(f.id) ?? 0)} Gbit/s`)
-          .join(', ')}`}
+        label={t(
+          `Ronda ${String(at)} de ${String(rounds.length)}. ${settledSummary}`,
+          `Ronda ${String(at)} de ${String(rounds.length)}. ${settledSummary}`,
+          `Round ${String(at)} of ${String(rounds.length)}. ${settledSummary}`,
+        )}
       >
         {(w) => {
           const span = (w - 30) / 3
@@ -117,7 +153,7 @@ export function FillFigure() {
                   textAnchor="middle"
                   className="strong"
                 >
-                  {l.id}
+                  {l.label}
                 </text>
                 <text
                   x={x + span / 2}
@@ -126,8 +162,12 @@ export function FillFigure() {
                   className="soft"
                 >
                   {share === undefined
-                    ? 'settled'
-                    : `offers ${trim(share.share)}`}
+                    ? t('fixat', 'fijado', 'settled')
+                    : t(
+                        `dona ${trim(share.share)}`,
+                        `da ${trim(share.share)}`,
+                        `offers ${trim(share.share)}`,
+                      )}
                 </text>
               </g>
             )
@@ -136,7 +176,7 @@ export function FillFigure() {
       </Canvas>
       <Legend
         items={flows.map((f, i) => ({
-          label: `${f.name}, ${f.links.length === 3 ? 'A to D' : (f.links[0] ?? '')}`,
+          label: `${f.name}, ${f.links.length === 3 ? t('A a D', 'A a D', 'A to D') : linkLabel(f.links[0] ?? '')}`,
           color: COLORS[i] ?? '',
         }))}
       />
@@ -147,12 +187,22 @@ export function FillFigure() {
             setRound(at >= rounds.length ? 0 : at + 1)
           }}
         >
-          {at >= rounds.length ? 'Reset' : 'Settle tightest link'}
+          {at >= rounds.length
+            ? t('Reinicia', 'Reiniciar', 'Reset')
+            : t(
+                "Fixa l'enllaç més restrictiu",
+                'Fijar el enlace más restrictivo',
+                'Settle tightest link',
+              )}
         </Button>
       </Actions>
       <Controls>
         <Slider
-          label="Capacity of B to C"
+          label={t(
+            'Capacitat de B a C',
+            'Capacidad de B a C',
+            'Capacity of B to C',
+          )}
           value={middle}
           min={2}
           max={14}
@@ -160,7 +210,7 @@ export function FillFigure() {
           onChange={setMiddle}
         />
         <Slider
-          label="Weight of flow 2"
+          label={t('Pes del flux 2', 'Peso del flujo 2', 'Weight of flow 2')}
           value={weight}
           min={1}
           max={4}
@@ -173,7 +223,10 @@ export function FillFigure() {
           const rate = fixed.get(f.id)
           return {
             label: f.name,
-            value: rate === undefined ? 'open' : `${trim(rate)} Gbit/s`,
+            value:
+              rate === undefined
+                ? t('obert', 'abierto', 'open')
+                : `${trim(rate)} Gbit/s`,
           }
         })}
       />
@@ -191,6 +244,7 @@ const FLOWS: ReadonlyArray<RingFlow> = [
 
 /** Five nodes, two rings. Cut a span and watch the flows wrap. */
 export function RingFigure() {
+  const { t } = useLocale()
   const [cut, setCut] = useState(-1)
   const [mode, setMode] = useState<Protection>('wrap')
   const { paths, rates } = ringFairness(
@@ -201,14 +255,42 @@ export function RingFigure() {
     mode,
   )
   const name = (i: number) => NODES[i] ?? ''
+  const cutLabel =
+    cut < 0
+      ? ''
+      : t(
+          `, tall entre ${name(cut)} i ${name((cut + 1) % 5)}`,
+          `, corte entre ${name(cut)} y ${name((cut + 1) % 5)}`,
+          `, cut between ${name(cut)} and ${name((cut + 1) % 5)}`,
+        )
+  const flowPathsLabel = FLOWS.map((f, i) => {
+    const seq = (paths[i] ?? []).map(name).join(' ')
+    return t(
+      `Flux ${f.id} ${seq}`,
+      `Flujo ${f.id} ${seq}`,
+      `Flow ${f.id} ${seq}`,
+    )
+  }).join('. ')
   return (
     <Figure
-      title="Dual ring under a span cut"
-      note="Each directed ring has 10 Gbit/s per span."
+      title={t(
+        'Anell doble amb un tall de tram',
+        'Anillo doble con un corte de tramo',
+        'Dual ring under a span cut',
+      )}
+      note={t(
+        'Cada anell dirigit té 10 Gbit/s per tram.',
+        'Cada anillo dirigido tiene 10 Gbit/s por tramo.',
+        'Each directed ring has 10 Gbit/s per span.',
+      )}
     >
       <Canvas
         height={(w) => Math.min(w, 430)}
-        label={`Ring of five nodes${cut < 0 ? '' : `, cut between ${name(cut)} and ${name((cut + 1) % 5)}`}. ${FLOWS.map((f, i) => `Flow ${f.id} ${(paths[i] ?? []).map(name).join(' ')}`).join('. ')}`}
+        label={t(
+          `Anell de cinc nodes${cutLabel}. ${flowPathsLabel}`,
+          `Anillo de cinco nodos${cutLabel}. ${flowPathsLabel}`,
+          `Ring of five nodes${cutLabel}. ${flowPathsLabel}`,
+        )}
       >
         {(w) => {
           const size = Math.min(w, 430)
@@ -229,8 +311,8 @@ export function RingFigure() {
             const inset = 0.2
             const s = angle(a) + dir * inset
             const e = angle(b) - dir * inset
-            const p = (t: number) =>
-              `${String(cx + Math.cos(t) * radius)} ${String(cy + Math.sin(t) * radius)}`
+            const p = (tAngle: number) =>
+              `${String(cx + Math.cos(tAngle) * radius)} ${String(cy + Math.sin(tAngle) * radius)}`
             return `M${p(s)}A${String(radius)} ${String(radius)} 0 0 ${dir === 1 ? '1' : '0'} ${p(e)}`
           }
           return (
@@ -315,10 +397,10 @@ export function RingFigure() {
       </Canvas>
       <Controls>
         <Segmented
-          label="Cut span"
+          label={t('Tram tallat', 'Tramo cortado', 'Cut span')}
           value={cut}
           options={[
-            { value: -1, label: 'None' },
+            { value: -1, label: t('Cap', 'Ninguno', 'None') },
             ...NODES.map((n, i) => ({
               value: i,
               label: `${n}-${name((i + 1) % 5)}`,
@@ -327,11 +409,29 @@ export function RingFigure() {
           onChange={setCut}
         />
         <Segmented
-          label="Protection mode"
+          label={t(
+            'Mode de protecció',
+            'Modo de protección',
+            'Protection mode',
+          )}
           value={mode}
           options={[
-            { value: 'wrap', label: 'Loopback at cut' },
-            { value: 'reroute', label: 'Source reroute' },
+            {
+              value: 'wrap',
+              label: t(
+                'Loopback al tall',
+                'Loopback en el corte',
+                'Loopback at cut',
+              ),
+            },
+            {
+              value: 'reroute',
+              label: t(
+                "Reencaminament des de l'origen",
+                'Reencaminamiento desde el origen',
+                'Source reroute',
+              ),
+            },
           ]}
           onChange={setMode}
         />
@@ -340,12 +440,20 @@ export function RingFigure() {
         className="scroll-x"
         tabIndex={0}
         role="region"
-        aria-label="Paths and fair rates"
+        aria-label={t(
+          'Camins i cabals justos',
+          'Caminos y caudales justos',
+          'Paths and fair rates',
+        )}
       >
         <table className="num w-full border-collapse text-[1rem]">
           <thead>
             <tr className="text-left">
-              {['Flow', 'Path', 'Fair rate'].map((h) => (
+              {[
+                t('Flux', 'Flujo', 'Flow'),
+                t('Camí', 'Camino', 'Path'),
+                t('Cabal just', 'Caudal justo', 'Fair rate'),
+              ].map((h) => (
                 <th
                   key={h}
                   className="border-b-2 border-ink py-1.5 pr-4 font-semibold"
@@ -364,7 +472,11 @@ export function RingFigure() {
                     className="mr-2 inline-block size-3.5 rounded-[3px] align-[-2px]"
                     style={{ background: COLORS[k] }}
                   />
-                  {name(f.from)} to {name(f.to)}
+                  {t(
+                    `${name(f.from)} a ${name(f.to)}`,
+                    `${name(f.from)} a ${name(f.to)}`,
+                    `${name(f.from)} to ${name(f.to)}`,
+                  )}
                 </td>
                 <td className="border-b border-line py-1.5 pr-4">
                   {(paths[k] ?? []).map(name).join('-')}

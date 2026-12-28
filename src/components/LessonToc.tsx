@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
+import { useLocale } from '@/lib/locale-context.ts'
+import { LocalizedLink as Link } from '@/lib/locale.tsx'
 import { buildSteppedPath } from './toc-rail.ts'
 import type { RailBox } from './toc-rail.ts'
 
@@ -178,6 +181,7 @@ function TocList({
   readonly activeId: string
   readonly onNavigate?: () => void
 }) {
+  const location = useLocation()
   const containerRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLOListElement>(null)
   const [rail, setRail] = useState<RailGeometry>()
@@ -305,11 +309,18 @@ function TocList({
           const depth = item.depth ?? 1
           return (
             <li key={item.id} className="relative">
-              <a
-                href={`#${item.id}`}
+              <Link
+                to={{
+                  pathname: location.pathname,
+                  search: location.search,
+                  hash: `#${item.id}`,
+                }}
                 data-toc-id={item.id}
                 aria-current={active ? 'location' : undefined}
-                onClick={onNavigate}
+                onClick={() => {
+                  document.getElementById(item.id)?.scrollIntoView()
+                  onNavigate?.()
+                }}
                 className={`block py-1.5 pr-2 text-[0.95rem] leading-snug transition-colors ${
                   depth === 2 ? 'pl-7' : 'pl-4'
                 } ${
@@ -319,7 +330,7 @@ function TocList({
                 }`}
               >
                 {item.title}
-              </a>
+              </Link>
             </li>
           )
         })}
@@ -335,6 +346,8 @@ export function LessonToc({
   readonly items: ReadonlyArray<TocItem>
   readonly variant: 'desktop' | 'mobile'
 }) {
+  const { t } = useLocale()
+  const onThisPage = t('En aquesta pàgina', 'En esta página', 'On this page')
   const activeId = useActiveToc(items)
   const [open, setOpen] = useState(false)
   const mobileRef = useRef<HTMLDivElement>(null)
@@ -343,7 +356,7 @@ export function LessonToc({
     0,
     items.findIndex((item) => item.id === activeId),
   )
-  const activeTitle = items[activeIndex]?.title ?? 'On this page'
+  const activeTitle = items[activeIndex]?.title ?? onThisPage
 
   useEffect(() => {
     if (!open || variant !== 'mobile') return
@@ -394,7 +407,7 @@ export function LessonToc({
             {activeIndex + 1}/{items.length}
           </span>
           <span className="min-w-0 flex-1 text-ink">
-            {open ? 'On this page' : activeTitle}
+            {open ? onThisPage : activeTitle}
           </span>
           <svg
             viewBox="0 0 24 24"
@@ -432,7 +445,7 @@ export function LessonToc({
 
   return (
     <nav
-      aria-label="On this page"
+      aria-label={onThisPage}
       className="sticky top-6 hidden h-[calc(100svh-3rem)] flex-col pt-10 lg:flex"
     >
       <div className="mb-3 flex items-center gap-2.5 text-soft">
@@ -450,7 +463,7 @@ export function LessonToc({
           <path d="M17 18H3" />
           <path d="M21 6H3" />
         </svg>
-        <p className="text-[0.95rem] font-medium">On this page</p>
+        <p className="text-[0.95rem] font-medium">{onThisPage}</p>
       </div>
       <TocList items={items} activeId={activeId} />
     </nav>

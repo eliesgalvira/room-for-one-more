@@ -22,10 +22,11 @@ import {
   shape,
   tokenBucket,
 } from '@/domain/policing.ts'
-import type { BucketParams, BucketStep } from '@/domain/policing.ts'
+import type { BucketParams, BucketStep, Verdict } from '@/domain/policing.ts'
 import { meanRate, peakRate, rateSegments } from '@/domain/rates.ts'
 import { inkOn } from '@/lib/color.ts'
 import { plural, tell, trim } from '@/lib/format.ts'
+import { useLocale } from '@/lib/locale-context.ts'
 import { linear, ticks } from '@/lib/scale.ts'
 
 const PACKETS = [
@@ -36,8 +37,20 @@ const PACKETS = [
   { t: 16, size: 6000 },
 ]
 
+function verdictName(
+  verdict: Verdict,
+  t: (ca: string, es: string, en: string) => string,
+): string {
+  return verdict === 'regular'
+    ? t('regular', 'regular', 'regular')
+    : verdict === 'tolerated'
+      ? t('tolerat', 'tolerado', 'tolerated')
+      : t('descartat', 'descartado', 'discarded')
+}
+
 /** Packets as areas: volume over the gap to the next one. */
 export function RateFigure() {
+  const { t } = useLocale()
   const [move, setMove] = useState(6)
   const packets = PACKETS.map((p, i) => (i === 2 ? { ...p, t: move } : p))
   const segments = rateSegments(packets)
@@ -45,10 +58,20 @@ export function RateFigure() {
   const mean = meanRate(packets)
   const top = 12
   return (
-    <Figure title="Peak and mean rate">
+    <Figure
+      title={t(
+        'Velocitat de pic i mitjana',
+        'Velocidad de pico y media',
+        'Peak and mean rate',
+      )}
+    >
       <Canvas
         height={230}
-        label={`Rate over time. Peak ${trim(peak / 1000)} Mbit/s, mean ${trim(mean / 1000)} Mbit/s.`}
+        label={t(
+          `Velocitat al llarg del temps. Pic ${trim(peak / 1000)} Mbit/s, mitjana ${trim(mean / 1000)} Mbit/s.`,
+          `Velocidad a lo largo del tiempo. Pico ${trim(peak / 1000)} Mbit/s, media ${trim(mean / 1000)} Mbit/s.`,
+          `Rate over time. Peak ${trim(peak / 1000)} Mbit/s, mean ${trim(mean / 1000)} Mbit/s.`,
+        )}
       >
         {(w) => {
           const x = linear([0, 16], [44, w - 12])
@@ -102,7 +125,11 @@ export function RateFigure() {
                   </text>
                 ))}
               <text x={w - 12} y={226} textAnchor="end" className="soft">
-                packet start, ms
+                {t(
+                  'inici paquet, ms',
+                  'inicio paquete, ms',
+                  'packet start, ms',
+                )}
               </text>
             </>
           )
@@ -111,16 +138,24 @@ export function RateFigure() {
       <Legend
         items={[
           {
-            label: 'interval rate (Mbit/s)',
+            label: t(
+              "velocitat d'interval (Mbit/s)",
+              'velocidad de intervalo (Mbit/s)',
+              'interval rate (Mbit/s)',
+            ),
             color: 'var(--s1)',
           },
-          { label: 'peak', color: 'var(--s2)' },
-          { label: 'mean', color: 'var(--ink)' },
+          { label: t('pic', 'pico', 'peak'), color: 'var(--s2)' },
+          { label: t('mitjana', 'media', 'mean'), color: 'var(--ink)' },
         ]}
       />
       <Controls>
         <Slider
-          label="3rd packet arrival"
+          label={t(
+            'Arribada del 3r paquet',
+            'Llegada del 3.er paquete',
+            '3rd packet arrival',
+          )}
           value={move}
           min={4.5}
           max={8}
@@ -131,9 +166,18 @@ export function RateFigure() {
       </Controls>
       <Readings
         items={[
-          { label: 'Peak rate', value: `${trim(peak / 1000)} Mbit/s` },
-          { label: 'Mean rate', value: `${trim(mean / 1000)} Mbit/s` },
-          { label: 'Peak / mean', value: trim(peak / mean) },
+          {
+            label: t('Velocitat de pic', 'Velocidad de pico', 'Peak rate'),
+            value: `${trim(peak / 1000)} Mbit/s`,
+          },
+          {
+            label: t('Velocitat mitjana', 'Velocidad media', 'Mean rate'),
+            value: `${trim(mean / 1000)} Mbit/s`,
+          },
+          {
+            label: t('Pic / mitjana', 'Pico / media', 'Peak / mean'),
+            value: trim(peak / mean),
+          },
         ]}
       />
     </Figure>
@@ -151,12 +195,17 @@ function BucketPlot({
   readonly params: BucketParams
   readonly until: number
 }) {
+  const { t } = useLocale()
   const { increment, limit } = params
   const top = Math.max(limit + increment, ...steps.map((s) => s.found)) * 1.08
   return (
     <Canvas
       height={232}
-      label={`${name}: bucket level over time with tolerance ${trim(limit)} ms.`}
+      label={t(
+        `${name}: nivell de la galleda al llarg del temps amb tolerància ${trim(limit)} ms.`,
+        `${name}: nivel de la cubeta a lo largo del tiempo con tolerancia ${trim(limit)} ms.`,
+        `${name}: bucket level over time with tolerance ${trim(limit)} ms.`,
+      )}
     >
       {(w) => {
         const x = linear([0, until], [48, w - 14])
@@ -226,7 +275,7 @@ function BucketPlot({
             ))}
             {steps
               .filter((s, i) => {
-                const wide = (t: number) => trim(t, 4).length * 8
+                const wide = (t0: number) => trim(t0, 4).length * 8
                 const before = steps[i - 1]?.t
                 return (
                   before === undefined ||
@@ -245,7 +294,7 @@ function BucketPlot({
                 </text>
               ))}
             <text x={w - 14} y={224} textAnchor="end" className="soft">
-              arrival, ms
+              {t('arribada, ms', 'llegada, ms', 'arrival, ms')}
             </text>
           </>
         )
@@ -268,30 +317,33 @@ function BucketTable({
   readonly second: ReadonlyArray<BucketStep> | undefined
   readonly secondLimit: number
 }) {
+  const { t } = useLocale()
+  const verdictHead = t('Veredicte', 'Veredicto', 'Verdict')
+  const leavesHead = t('Deixa X', 'Deja X', 'Leaves X')
   return (
     <div
       className="scroll-x"
       tabIndex={0}
       role="region"
-      aria-label="Packet by packet"
+      aria-label={t('Paquet a paquet', 'Paquete a paquete', 'Packet by packet')}
     >
       <table className="num w-full border-collapse text-[1rem]">
         <thead>
           <tr className="text-left">
             {[
-              'Arrival',
-              "Finds X'",
-              'Verdict',
-              'Leaves X',
+              t('Arribada', 'Llegada', 'Arrival'),
+              t("Troba X'", "Encuentra X'", "Finds X'"),
+              verdictHead,
+              leavesHead,
               'LCT',
               ...(second === undefined
                 ? []
                 : [
-                    "Sustained X'",
-                    'Verdict',
-                    'Leaves X',
+                    t("Sostinguda X'", "Sostenida X'", "Sustained X'"),
+                    verdictHead,
+                    leavesHead,
                     'LCT',
-                    'Passes both',
+                    t('Passa totes dues', 'Pasa ambas', 'Passes both'),
                   ]),
             ].map((h, i) => (
               <th
@@ -328,8 +380,8 @@ function BucketTable({
                     <td className={`${cell} font-semibold`}>
                       {s.verdict !== 'discarded' &&
                       other.verdict !== 'discarded'
-                        ? 'yes'
-                        : 'no'}
+                        ? t('sí', 'sí', 'yes')
+                        : t('no', 'no', 'no')}
                     </td>
                   </>
                 )}
@@ -346,6 +398,7 @@ const START = [0, 3, 6, 8, 9, 10, 20]
 
 /** Leaky bucket for any arrival list, alone or paired with a sustained one. */
 export function BucketFigure({ dual = false }: { readonly dual?: boolean }) {
+  const { t } = useLocale()
   const [times, setTimes] = useState<Array<number>>(START)
   const [peak, setPeak] = useState<BucketParams>({ increment: 4, limit: 3 })
   const [slow, setSlow] = useState<BucketParams>({ increment: 6, limit: 10 })
@@ -361,17 +414,43 @@ export function BucketFigure({ dual = false }: { readonly dual?: boolean }) {
   const from = Math.max(next.toleratedFrom, others?.toleratedFrom ?? 0)
   const after = Math.max(next.regularAfter, others?.regularAfter ?? 0)
   return (
-    <Figure title={dual ? 'Dual leaky bucket' : 'Single leaky bucket'}>
+    <Figure
+      title={
+        dual
+          ? t('Doble leaky bucket', 'Doble leaky bucket', 'Dual leaky bucket')
+          : t(
+              'Leaky bucket simple',
+              'Leaky bucket simple',
+              'Single leaky bucket',
+            )
+      }
+    >
       <VerdictLegend />
       <BucketPlot
-        name={dual ? "Peak bucket, X' (ms)" : "Bucket level, X' (ms)"}
+        name={
+          dual
+            ? t(
+                "Galleda de pic, X' (ms)",
+                "Cubeta de pico, X' (ms)",
+                "Peak bucket, X' (ms)",
+              )
+            : t(
+                "Nivell galleda, X' (ms)",
+                "Nivel cubeta, X' (ms)",
+                "Bucket level, X' (ms)",
+              )
+        }
         steps={steps}
         params={peak}
         until={until}
       />
       {second === undefined ? null : (
         <BucketPlot
-          name="Sustained bucket, X' (ms)"
+          name={t(
+            "Galleda sostinguda, X' (ms)",
+            "Cubeta sostenida, X' (ms)",
+            "Sustained bucket, X' (ms)",
+          )}
           steps={second}
           params={slow}
           until={until}
@@ -384,7 +463,9 @@ export function BucketFigure({ dual = false }: { readonly dual?: boolean }) {
             setShown(shown >= times.length ? 1 : shown + 1)
           }}
         >
-          {shown >= times.length ? 'Replay' : 'Next packet'}
+          {shown >= times.length
+            ? t('Repeteix', 'Repetir', 'Replay')
+            : t('Paquet següent', 'Siguiente paquete', 'Next packet')}
         </Button>
         {shown < times.length ? (
           <Button
@@ -392,7 +473,7 @@ export function BucketFigure({ dual = false }: { readonly dual?: boolean }) {
               setShown(times.length)
             }}
           >
-            Show all
+            {t("Mostra'ls tots", 'Mostrar todos', 'Show all')}
           </Button>
         ) : null}
       </Actions>
@@ -403,17 +484,25 @@ export function BucketFigure({ dual = false }: { readonly dual?: boolean }) {
         secondLimit={slow.limit}
       />
       <TimesField
-        label="Arrival times"
+        label={t(
+          "Instants d'arribada",
+          'Instantes de llegada',
+          'Arrival times',
+        )}
         unit="ms"
         value={times}
-        onChange={(t) => {
-          setTimes(t)
-          setShown(t.length)
+        onChange={(nextTimes) => {
+          setTimes(nextTimes)
+          setShown(nextTimes.length)
         }}
       />
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <NumberField
-          label={dual ? 'Peak I' : 'Increment I'}
+          label={
+            dual
+              ? t('Pic I', 'Pico I', 'Peak I')
+              : t('Increment I', 'Incremento I', 'Increment I')
+          }
           unit="ms"
           min={0.01}
           value={peak.increment}
@@ -422,7 +511,11 @@ export function BucketFigure({ dual = false }: { readonly dual?: boolean }) {
           }}
         />
         <NumberField
-          label={dual ? 'Peak L' : 'Tolerance L'}
+          label={
+            dual
+              ? t('Pic L', 'Pico L', 'Peak L')
+              : t('Tolerància L', 'Tolerancia L', 'Tolerance L')
+          }
           unit="ms"
           value={peak.limit}
           onChange={(limit) => {
@@ -432,7 +525,7 @@ export function BucketFigure({ dual = false }: { readonly dual?: boolean }) {
         {dual ? (
           <>
             <NumberField
-              label="Sustained I"
+              label={t('Sostinguda I', 'Sostenida I', 'Sustained I')}
               unit="ms"
               min={0.01}
               value={slow.increment}
@@ -441,7 +534,7 @@ export function BucketFigure({ dual = false }: { readonly dual?: boolean }) {
               }}
             />
             <NumberField
-              label="Sustained L"
+              label={t('Sostinguda L', 'Sostenida L', 'Sustained L')}
               unit="ms"
               value={slow.limit}
               onChange={(limit) => {
@@ -454,12 +547,22 @@ export function BucketFigure({ dual = false }: { readonly dual?: boolean }) {
       <Readings
         items={[
           {
-            label: 'Next accepted from',
+            label: t(
+              'Següent acceptat des de',
+              'Siguiente aceptado desde',
+              'Next accepted from',
+            ),
             value: `${trim(from, 6)} ms`,
             tone: 'tol',
           },
           {
-            label: dual ? 'Regular in both after' : 'Regular after',
+            label: dual
+              ? t(
+                  'Regular en totes dues després de',
+                  'Regular en ambas después de',
+                  'Regular in both after',
+                )
+              : t('Regular després de', 'Regular después de', 'Regular after'),
             value: `${trim(after, 6)} ms`,
             tone: 'ok',
           },
@@ -480,24 +583,34 @@ const WINDOW_PACKETS = [
 
 /** Each window as a column that can spill into the next one. */
 export function WindowFigure() {
+  const { t } = useLocale()
   const [quota, setQuota] = useState(8)
   const [tolerance, setTolerance] = useState(4)
   const length = 10
   const steps = jumpingWindow(WINDOW_PACKETS, length, quota, tolerance)
   const count = 5
   const top = 14
+  const accepted = steps.filter((s) => s.verdict !== 'discarded').length
   return (
     <Figure
-      title="Jumping window"
-      note="Arrivals at 2, 7, 12, 16, 22, and 41 ms; 10 ms windows; sizes in kbit."
+      title={t('Finestra saltant', 'Ventana saltante', 'Jumping window')}
+      note={t(
+        'Arribades a 2, 7, 12, 16, 22 i 41 ms; finestres de 10 ms; mides en kbit.',
+        'Llegadas en 2, 7, 12, 16, 22 y 41 ms; ventanas de 10 ms; tamaños en kbit.',
+        'Arrivals at 2, 7, 12, 16, 22, and 41 ms; 10 ms windows; sizes in kbit.',
+      )}
     >
       <Legend
         items={[
-          { label: 'regular', color: 'var(--ok)' },
-          { label: 'tolerated', color: 'var(--tol)' },
-          { label: 'discarded', color: 'var(--bad)', outline: 'solid' },
+          { label: t('regular', 'regular', 'regular'), color: 'var(--ok)' },
+          { label: t('tolerat', 'tolerado', 'tolerated'), color: 'var(--tol)' },
           {
-            label: 'carried debt',
+            label: t('descartat', 'descartado', 'discarded'),
+            color: 'var(--bad)',
+            outline: 'solid',
+          },
+          {
+            label: t('deute arrossegat', 'deuda arrastrada', 'carried debt'),
             color: 'var(--edge)',
             outline: 'dashed',
           },
@@ -506,9 +619,12 @@ export function WindowFigure() {
       <Canvas
         height={250}
         label={steps
-          .map(
-            (s) =>
-              `${String(s.t)} ms, ${String(s.size)} kbit${s.debt > 0 ? ` after a debt of ${trim(s.debt)}` : ''}: ${s.verdict}`,
+          .map((s) =>
+            t(
+              `${String(s.t)} ms, ${String(s.size)} kbit${s.debt > 0 ? ` després d'un deute de ${trim(s.debt)}` : ''}: ${verdictName(s.verdict, t)}`,
+              `${String(s.t)} ms, ${String(s.size)} kbit${s.debt > 0 ? ` tras una deuda de ${trim(s.debt)}` : ''}: ${verdictName(s.verdict, t)}`,
+              `${String(s.t)} ms, ${String(s.size)} kbit${s.debt > 0 ? ` after a debt of ${trim(s.debt)}` : ''}: ${verdictName(s.verdict, t)}`,
+            ),
           )
           .join('. ')}
       >
@@ -636,7 +752,7 @@ export function WindowFigure() {
                 {count * length}
               </text>
               <text x={w - 2} y={242} textAnchor="end" className="soft">
-                time, ms
+                {t('temps, ms', 'tiempo, ms', 'time, ms')}
               </text>
             </>
           )
@@ -644,7 +760,11 @@ export function WindowFigure() {
       </Canvas>
       <Controls>
         <Slider
-          label="Quota per window"
+          label={t(
+            'Quota per finestra',
+            'Cuota por ventana',
+            'Quota per window',
+          )}
           value={quota}
           min={5}
           max={9}
@@ -652,7 +772,7 @@ export function WindowFigure() {
           onChange={setQuota}
         />
         <Slider
-          label="Tolerance"
+          label={t('Tolerància', 'Tolerancia', 'Tolerance')}
           value={tolerance}
           min={0}
           max={5}
@@ -663,11 +783,19 @@ export function WindowFigure() {
       <Readings
         items={[
           {
-            label: 'Accepted',
-            value: `${String(steps.filter((s) => s.verdict !== 'discarded').length)} of ${String(steps.length)} packets`,
+            label: t('Acceptats', 'Aceptados', 'Accepted'),
+            value: t(
+              `${String(accepted)} de ${String(steps.length)} paquets`,
+              `${String(accepted)} de ${String(steps.length)} paquetes`,
+              `${String(accepted)} of ${String(steps.length)} packets`,
+            ),
           },
           {
-            label: 'Contracted rate',
+            label: t(
+              'Velocitat contractada',
+              'Velocidad contratada',
+              'Contracted rate',
+            ),
             value: `${trim(quota / length)} Mbit/s`,
           },
         ]}
@@ -679,6 +807,7 @@ export function WindowFigure() {
 const BURST = [0, 1, 2, 3, 4, 12, 13].map((t) => ({ t, size: 1.5 }))
 
 export function TokenFigure() {
+  const { t } = useLocale()
   const [rate, setRate] = useState(0.5)
   const [depth, setDepth] = useState(3)
   const [waits, setWaits] = useState(false)
@@ -689,18 +818,37 @@ export function TokenFigure() {
   const lastOut = Math.max(...steps.filter((s) => s.pass).map((s) => s.at))
   const until = Math.max(16, lastOut * 1.06)
   const delay = Math.max(0, ...steps.map((s) => s.at - s.t))
+  const passed = steps.filter((s) => s.pass).length
   return (
     <Figure
-      title="Token bucket"
-      note="Seven 1500-byte packets arriving at 0, 1, 2, 3, 4, 12, and 13 ms. Tokens in kB."
+      title={t('Galleda de fitxes', 'Cubeta de fichas', 'Token bucket')}
+      note={t(
+        'Set paquets de 1500 bytes que arriben a 0, 1, 2, 3, 4, 12 i 13 ms. Fitxes en kB.',
+        'Siete paquetes de 1500 bytes que llegan en 0, 1, 2, 3, 4, 12 y 13 ms. Fichas en kB.',
+        'Seven 1500-byte packets arriving at 0, 1, 2, 3, 4, 12, and 13 ms. Tokens in kB.',
+      )}
     >
       <ul className="flex flex-wrap gap-x-5 gap-y-1 text-[0.95rem]">
         <li>
-          <VerdictLabel verdict="regular" name="Sent immediately" />
+          <VerdictLabel
+            verdict="regular"
+            name={t(
+              'Enviat immediatament',
+              'Enviado de inmediato',
+              'Sent immediately',
+            )}
+          />
         </li>
         <li>
           {waits ? (
-            <VerdictLabel verdict="tolerated" name="Sent after waiting" />
+            <VerdictLabel
+              verdict="tolerated"
+              name={t(
+                "Enviat després d'esperar",
+                'Enviado tras esperar',
+                'Sent after waiting',
+              )}
+            />
           ) : (
             <VerdictLabel verdict="discarded" />
           )}
@@ -710,8 +858,16 @@ export function TokenFigure() {
         height={220}
         label={
           waits
-            ? `Token bucket level. Packets leave at ${steps.map((s) => trim(s.at, 1)).join(', ')} ms.`
-            : `Token bucket level. ${String(steps.filter((s) => s.pass).length)} of 7 packets pass.`
+            ? t(
+                `Nivell del token bucket. Els paquets surten a ${steps.map((s) => trim(s.at, 1)).join(', ')} ms.`,
+                `Nivel del token bucket. Los paquetes salen en ${steps.map((s) => trim(s.at, 1)).join(', ')} ms.`,
+                `Token bucket level. Packets leave at ${steps.map((s) => trim(s.at, 1)).join(', ')} ms.`,
+              )
+            : t(
+                `Nivell del token bucket. Passen ${String(passed)} de 7 paquets.`,
+                `Nivel del token bucket. Pasan ${String(passed)} de 7 paquetes.`,
+                `Token bucket level. ${String(passed)} of 7 packets pass.`,
+              )
         }
       >
         {(w) => {
@@ -762,20 +918,20 @@ export function TokenFigure() {
                 />
               ))}
               {ticks(until, 8)
-                .filter((t) => x(t) < w - 20)
-                .map((t) => (
+                .filter((tick) => x(tick) < w - 20)
+                .map((tick) => (
                   <text
-                    key={t}
-                    x={x(t)}
+                    key={tick}
+                    x={x(tick)}
                     y={200}
                     textAnchor="middle"
                     className="soft"
                   >
-                    {t}
+                    {tick}
                   </text>
                 ))}
               <text x={w - 10} y={216} textAnchor="end" className="soft">
-                time, ms
+                {t('temps, ms', 'tiempo, ms', 'time, ms')}
               </text>
             </>
           )
@@ -783,7 +939,11 @@ export function TokenFigure() {
       </Canvas>
       <Controls>
         <Slider
-          label="Token rate r"
+          label={t(
+            'Velocitat de fitxes r',
+            'Velocidad de fichas r',
+            'Token rate r',
+          )}
           value={rate}
           min={0.1}
           max={1.5}
@@ -792,7 +952,7 @@ export function TokenFigure() {
           onChange={setRate}
         />
         <Slider
-          label="Bucket depth b"
+          label={t('Profunditat b', 'Profundidad b', 'Bucket depth b')}
           value={depth}
           min={1.5}
           max={6}
@@ -801,11 +961,29 @@ export function TokenFigure() {
           onChange={setDepth}
         />
         <Segmented
-          label="When short of tokens"
+          label={t(
+            'Si falten fitxes',
+            'Si faltan fichas',
+            'When short of tokens',
+          )}
           value={waits ? 'waits' : 'dropped'}
           options={[
-            { value: 'dropped', label: 'Discard (policer)' },
-            { value: 'waits', label: 'Queue (shaper)' },
+            {
+              value: 'dropped',
+              label: t(
+                'Descarta (policia)',
+                'Descartar (policía)',
+                'Discard (policer)',
+              ),
+            },
+            {
+              value: 'waits',
+              label: t(
+                'Encua (conformador)',
+                'Encolar (conformador)',
+                'Queue (shaper)',
+              ),
+            },
           ]}
           onChange={(v) => {
             setWaits(v === 'waits')
@@ -815,17 +993,29 @@ export function TokenFigure() {
       <Readings
         items={[
           waits
-            ? { label: 'Max delay', value: `${trim(delay)} ms` }
+            ? {
+                label: t('Retard màxim', 'Retardo máximo', 'Max delay'),
+                value: `${trim(delay)} ms`,
+              }
             : {
-                label: 'Accepted',
-                value: `${String(steps.filter((s) => s.pass).length)} of 7`,
+                label: t('Acceptats', 'Aceptados', 'Accepted'),
+                value: `${String(passed)} ${t('de', 'de', 'of')} 7`,
               },
           ...(waits
-            ? [{ label: 'Last departure', value: `${trim(lastOut)} ms` }]
+            ? [
+                {
+                  label: t('Última sortida', 'Última salida', 'Last departure'),
+                  value: `${trim(lastOut)} ms`,
+                },
+              ]
             : []),
           {
-            label: 'Max burst',
-            value: plural(Math.floor(depth / 1.5 + 1e-9), 'packet'),
+            label: t('Ràfega màxima', 'Ráfaga máxima', 'Max burst'),
+            value: plural(
+              Math.floor(depth / 1.5 + 1e-9),
+              t('paquet', 'paquete', 'packet'),
+              t('paquets', 'paquetes', 'packets'),
+            ),
           },
         ]}
       />
@@ -834,6 +1024,7 @@ export function TokenFigure() {
 }
 
 export function BurstFigure() {
+  const { t } = useLocale()
   const [cir, setCir] = useState(4)
   const [size, setSize] = useState(1.5)
   const interval = 6
@@ -846,20 +1037,48 @@ export function BurstFigure() {
   )
   const classes = burstClasses(frames, committed, excess)
   const names = {
-    committed: { label: 'inside Bc', color: 'var(--ok)' },
-    marked: { label: 'marked, inside Be', color: 'var(--tol)' },
-    dropped: { label: 'dropped', color: 'var(--bad)' },
+    committed: {
+      label: t('dins de Bc', 'dentro de Bc', 'inside Bc'),
+      color: 'var(--ok)',
+    },
+    marked: {
+      label: t(
+        'marcada, dins de Be',
+        'marcada, dentro de Be',
+        'marked, inside Be',
+      ),
+      color: 'var(--tol)',
+    },
+    dropped: {
+      label: t('descartada', 'descartada', 'dropped'),
+      color: 'var(--bad)',
+    },
   } as const
   const count = (k: keyof typeof names) =>
     classes.filter((c) => c.result === k).length
+  const committedCount = count('committed')
+  const markedCount = count('marked')
+  const droppedCount = count('dropped')
   return (
     <Figure
-      title="Committed and excess burst"
-      note="10 Mbit/s access line, Tc = 6 ms, Be = 12 kbit."
+      title={t(
+        "Ràfega compromesa i d'excés",
+        'Ráfaga comprometida y de exceso',
+        'Committed and excess burst',
+      )}
+      note={t(
+        "Línia d'accés de 10 Mbit/s, Tc = 6 ms, Be = 12 kbit.",
+        'Línea de acceso de 10 Mbit/s, Tc = 6 ms, Be = 12 kbit.',
+        '10 Mbit/s access line, Tc = 6 ms, Be = 12 kbit.',
+      )}
     >
       <Canvas
         height={260}
-        label={`${String(count('committed'))} frames committed, ${String(count('marked'))} marked, ${String(count('dropped'))} dropped.`}
+        label={t(
+          `${String(committedCount)} trames compromeses, ${String(markedCount)} marcades, ${String(droppedCount)} descartades.`,
+          `${String(committedCount)} tramas comprometidas, ${String(markedCount)} marcadas, ${String(droppedCount)} descartadas.`,
+          `${String(committedCount)} frames committed, ${String(markedCount)} marked, ${String(droppedCount)} dropped.`,
+        )}
       >
         {(w) => {
           const x = linear([0, interval], [44, w - 12])
@@ -916,22 +1135,22 @@ export function BurstFigure() {
                 y2={y(0)}
                 stroke="var(--edge)"
               />
-              {[0, 2, 4, 6].map((t) => (
+              {[0, 2, 4, 6].map((tick) => (
                 <text
-                  key={t}
-                  x={x(t)}
+                  key={tick}
+                  x={x(tick)}
                   y={234}
-                  textAnchor={t === 6 ? 'end' : 'middle'}
+                  textAnchor={tick === 6 ? 'end' : 'middle'}
                   className="soft"
                 >
-                  {t}
+                  {tick}
                 </text>
               ))}
               <text x={w - 12} y={252} textAnchor="end" className="soft">
-                time, ms
+                {t('temps, ms', 'tiempo, ms', 'time, ms')}
               </text>
               <text x={44} y={252} className="soft">
-                kbit accepted
+                {t('kbit acceptats', 'kbit aceptados', 'kbit accepted')}
               </text>
             </>
           )
@@ -940,7 +1159,11 @@ export function BurstFigure() {
       <Legend items={Object.values(names)} />
       <Controls>
         <Slider
-          label="Committed rate CIR"
+          label={t(
+            'Velocitat compromesa CIR',
+            'Velocidad comprometida CIR',
+            'Committed rate CIR',
+          )}
           value={cir}
           min={2}
           max={6}
@@ -948,7 +1171,7 @@ export function BurstFigure() {
           onChange={setCir}
         />
         <Segmented
-          label="Frame size"
+          label={t('Mida de trama', 'Tamaño de trama', 'Frame size')}
           value={size}
           options={[
             { value: 0.5, label: '500 bytes' },
@@ -962,18 +1185,30 @@ export function BurstFigure() {
         items={[
           { label: 'Bc', value: `${trim(committed)} kbit` },
           {
-            label: 'Committed',
-            value: plural(count('committed'), 'frame'),
+            label: t('Compromeses', 'Comprometidas', 'Committed'),
+            value: plural(
+              committedCount,
+              t('trama', 'trama', 'frame'),
+              t('trames', 'tramas', 'frames'),
+            ),
             tone: 'ok',
           },
           {
-            label: 'Marked',
-            value: plural(count('marked'), 'frame'),
+            label: t('Marcades', 'Marcadas', 'Marked'),
+            value: plural(
+              markedCount,
+              t('trama', 'trama', 'frame'),
+              t('trames', 'tramas', 'frames'),
+            ),
             tone: 'tol',
           },
           {
-            label: 'Dropped',
-            value: plural(count('dropped'), 'frame'),
+            label: t('Descartades', 'Descartadas', 'Dropped'),
+            value: plural(
+              droppedCount,
+              t('trama', 'trama', 'frame'),
+              t('trames', 'tramas', 'frames'),
+            ),
             tone: 'bad',
           },
         ]}

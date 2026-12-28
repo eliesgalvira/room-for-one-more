@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { useLocale } from '@/lib/locale-context.ts'
 import { parseNumber } from '@/lib/parse.ts'
 
 const BOX =
@@ -69,6 +70,7 @@ export function TimesField({
   readonly unit: string
   readonly onChange: (value: Array<number>) => void
 }) {
+  const { t } = useLocale()
   const id = useId()
   const [text, setText] = useState(value.join(' '))
   const [seen, setSeen] = useState(value)
@@ -82,7 +84,8 @@ export function TimesField({
   return (
     <div>
       <label htmlFor={id} className="mb-1 block text-[0.95rem]">
-        {label} ({unit}, space-separated)
+        {label} ({unit},{' '}
+        {t('separats per espais', 'separados por espacios', 'space-separated')})
       </label>
       <input
         id={id}

@@ -11,11 +11,13 @@ import {
 } from '@/domain/transport.ts'
 import type { LossKind } from '@/domain/transport.ts'
 import { inkOn } from '@/lib/color.ts'
-import { fix, list, percent } from '@/lib/format.ts'
+import { fix, list, percent, plural } from '@/lib/format.ts'
+import { useLocale } from '@/lib/locale-context.ts'
 import { linear } from '@/lib/scale.ts'
 
 /** Segments crossing, acknowledgements returning, silence in between. */
 export function WindowTimeFigure() {
+  const { t } = useLocale()
   const [window, setWindow] = useState(1)
   const [rtt, setRtt] = useState(10)
   const path = { mbps: 10, rttMs: rtt, segmentBytes: 1250 }
@@ -29,16 +31,30 @@ export function WindowTimeFigure() {
         (_, i) => k * cycle + i * one,
       ),
     )
-    .filter((t) => t + one <= span + 1e-9)
+    .filter((time) => time + one <= span + 1e-9)
   const use = windowUtilisation(path, window)
+  const seg = t('segment', 'segmento', 'segment')
+  const segs = t('segments', 'segmentos', 'segments')
   return (
     <Figure
-      title="Sliding window and link utilisation"
-      note="1250-byte segments on a 10 Mbit/s link (1 ms serialisation each). Time runs downward."
+      title={t(
+        "Finestra lliscant i utilització de l'enllaç",
+        'Ventana deslizante y utilización del enlace',
+        'Sliding window and link utilisation',
+      )}
+      note={t(
+        'Segments de 1250 bytes en un enllaç de 10 Mbit/s (1 ms de transmissió cadascun). El temps avança cap avall.',
+        'Segmentos de 1250 bytes en un enlace de 10 Mbit/s (1 ms de transmisión cada uno). El tiempo avanza hacia abajo.',
+        '1250-byte segments on a 10 Mbit/s link (1 ms serialisation each). Time runs downward.',
+      )}
     >
       <Canvas
         height={330}
-        label={`Window of ${String(window)}: the link is busy ${percent(use, 0)} of the time.`}
+        label={t(
+          `Finestra de ${String(window)}: l'enllaç està ocupat el ${percent(use, 0)} del temps.`,
+          `Ventana de ${String(window)}: el enlace está ocupado el ${percent(use, 0)} del tiempo.`,
+          `Window of ${String(window)}: the link is busy ${percent(use, 0)} of the time.`,
+        )}
       >
         {(w) => {
           const xl = 56
@@ -47,24 +63,24 @@ export function WindowTimeFigure() {
           return (
             <>
               <text x={xl} y={15} textAnchor="middle" className="strong">
-                Sender
+                {t('Emissor', 'Emisor', 'Sender')}
               </text>
               <text x={xr} y={15} textAnchor="middle" className="strong">
-                Receiver
+                {t('Receptor', 'Receptor', 'Receiver')}
               </text>
               <clipPath id="time-window">
                 <rect x={0} y={24} width={w} height={302} />
               </clipPath>
               <g clipPath="url(#time-window)">
-                {sent.map((t) => (
-                  <g key={t}>
+                {sent.map((time) => (
+                  <g key={time}>
                     <path
-                      d={`M${String(xl)} ${String(y(t))}L${String(xr)} ${String(y(t + rtt / 2))}V${String(y(t + rtt / 2 + one) - 1.5)}L${String(xl)} ${String(y(t + one) - 1.5)}Z`}
+                      d={`M${String(xl)} ${String(y(time))}L${String(xr)} ${String(y(time + rtt / 2))}V${String(y(time + rtt / 2 + one) - 1.5)}L${String(xl)} ${String(y(time + one) - 1.5)}Z`}
                       fill="var(--s1)"
                       opacity="0.85"
                     />
                     <path
-                      d={`M${String(xr)} ${String(y(t + rtt / 2 + one))}L${String(xl)} ${String(y(t + rtt + one))}`}
+                      d={`M${String(xr)} ${String(y(time + rtt / 2 + one))}L${String(xl)} ${String(y(time + rtt + one))}`}
                       stroke="var(--s4)"
                       strokeWidth="2"
                     />
@@ -84,16 +100,16 @@ export function WindowTimeFigure() {
               ))}
               {[0, 1, 2]
                 .map((k) => k * cycle)
-                .filter((t) => t <= span)
-                .map((t) => (
+                .filter((time) => time <= span)
+                .map((time) => (
                   <text
-                    key={t}
+                    key={time}
                     x={xl - 8}
-                    y={Math.min(322, y(t) + 5)}
+                    y={Math.min(322, y(time) + 5)}
                     textAnchor="end"
                     className="soft"
                   >
-                    {fix(t, 0)}
+                    {fix(time, 0)}
                   </text>
                 ))}
             </>
@@ -102,21 +118,25 @@ export function WindowTimeFigure() {
       </Canvas>
       <Legend
         items={[
-          { label: 'segment', color: 'var(--s1)' },
+          { label: seg, color: 'var(--s1)' },
           { label: 'ACK', color: 'var(--s4)' },
         ]}
       />
       <Controls>
         <Slider
-          label="Window"
+          label={t('Finestra', 'Ventana', 'Window')}
           value={window}
           min={1}
           max={21}
-          format={(v) => `${String(v)} ${v === 1 ? 'segment' : 'segments'}`}
+          format={(v) => plural(v, seg, segs)}
           onChange={setWindow}
         />
         <Slider
-          label="Propagation RTT"
+          label={t(
+            'RTT de propagació',
+            'RTT de propagación',
+            'Propagation RTT',
+          )}
           value={rtt}
           min={2}
           max={20}
@@ -126,11 +146,21 @@ export function WindowTimeFigure() {
       </Controls>
       <Readings
         items={[
-          { label: 'Utilisation', value: percent(use, 0) },
-          { label: 'Throughput', value: `${fix(use * 10, 2)} Mbit/s` },
           {
-            label: 'Window to fill link',
-            value: `${String(windowToFill(path))} segments`,
+            label: t('Utilització', 'Utilización', 'Utilisation'),
+            value: percent(use, 0),
+          },
+          {
+            label: t('Cabal efectiu', 'Caudal efectivo', 'Throughput'),
+            value: `${fix(use * 10, 2)} Mbit/s`,
+          },
+          {
+            label: t(
+              "Finestra per omplir l'enllaç",
+              'Ventana para llenar el enlace',
+              'Window to fill link',
+            ),
+            value: plural(windowToFill(path), seg, segs),
           },
         ]}
       />
@@ -140,6 +170,7 @@ export function WindowTimeFigure() {
 
 /** What the receiver says when one segment goes missing. */
 export function AckFigure() {
+  const { t } = useLocale()
   const [lost, setLost] = useState(3)
   const total = 8
   const arrivals = [
@@ -149,10 +180,20 @@ export function AckFigure() {
   const acks = cumulativeAcks(arrivals)
   const duplicates = acks.filter((a, i) => i > 0 && a === acks[i - 1]).length
   return (
-    <Figure title="Cumulative ACKs after a lost segment">
+    <Figure
+      title={t(
+        "ACK acumulatius després d'un segment perdut",
+        'ACK acumulativos tras un segmento perdido',
+        'Cumulative ACKs after a lost segment',
+      )}
+    >
       <Canvas
         height={138}
-        label={`Segment ${String(lost)} is lost. ACK numbers are ${acks.join(', ')}.`}
+        label={t(
+          `Es perd el segment ${String(lost)}. Els números d'ACK són ${acks.join(', ')}.`,
+          `Se pierde el segmento ${String(lost)}. Los números de ACK son ${acks.join(', ')}.`,
+          `Segment ${String(lost)} is lost. ACK numbers are ${acks.join(', ')}.`,
+        )}
       >
         {(w) => {
           const left = w < 520 ? 0 : 92
@@ -161,10 +202,10 @@ export function AckFigure() {
           return (
             <>
               <text x={0} y={w < 520 ? 14 : 32}>
-                Arrives
+                {t('Arriba', 'Llega', 'Arrives')}
               </text>
               <text x={0} y={w < 520 ? 84 : 98}>
-                ACK says
+                {t('ACK diu', 'ACK dice', 'ACK says')}
               </text>
               {arrivals.map((s, i) => {
                 const resent = i === total - 1
@@ -217,13 +258,23 @@ export function AckFigure() {
       </Canvas>
       <Legend
         items={[
-          { label: 'segment', color: 'var(--s1)' },
-          { label: 'sent again', color: 'var(--s2)' },
-          { label: 'duplicate ACK (outlined)', color: 'var(--bad)' },
+          { label: t('segment', 'segmento', 'segment'), color: 'var(--s1)' },
+          {
+            label: t('retransmès', 'retransmitido', 'sent again'),
+            color: 'var(--s2)',
+          },
+          {
+            label: t(
+              'ACK duplicat (ressaltat)',
+              'ACK duplicado (resaltado)',
+              'duplicate ACK (outlined)',
+            ),
+            color: 'var(--bad)',
+          },
         ]}
       />
       <Slider
-        label="Lost segment"
+        label={t('Segment perdut', 'Segmento perdido', 'Lost segment')}
         value={lost}
         min={1}
         max={7}
@@ -232,10 +283,28 @@ export function AckFigure() {
       />
       <Readings
         items={[
-          { label: 'Duplicate ACKs', value: String(duplicates) },
           {
-            label: 'Loss detected by',
-            value: duplicates >= 3 ? 'Fast retransmit' : 'Timeout',
+            label: t('ACK duplicats', 'ACK duplicados', 'Duplicate ACKs'),
+            value: String(duplicates),
+          },
+          {
+            label: t(
+              'Pèrdua detectada per',
+              'Pérdida detectada por',
+              'Loss detected by',
+            ),
+            value:
+              duplicates >= 3
+                ? t(
+                    'Retransmissió ràpida',
+                    'Retransmisión rápida',
+                    'Fast retransmit',
+                  )
+                : t(
+                    'Temporitzador vençut (timeout)',
+                    'Expiración de temporizador (timeout)',
+                    'Timeout',
+                  ),
           },
         ]}
       />
@@ -245,6 +314,7 @@ export function AckFigure() {
 
 /** Tap a round to lose a segment in it. */
 export function CwndFigure() {
+  const { locale, t } = useLocale()
   const [kind, setKind] = useState<LossKind>('duplicate ACKs')
   const [losses, setLosses] = useState<ReadonlyMap<number, LossKind>>(
     new Map([[8, 'duplicate ACKs']]),
@@ -256,14 +326,28 @@ export function CwndFigure() {
   const trace = states.slice(0, rounds)
   const top = Math.max(28, ...trace.map((p) => p.cwnd + 2))
   const limited = trace.filter((p) => p.cwnd > rwnd).map((p) => p.round)
+  const seg = t('segment', 'segmento', 'segment')
+  const segs = t('segments', 'segmentos', 'segments')
   return (
     <Figure
-      title="TCP Reno congestion window"
-      note="Initial ssthresh = 16 segments. Click any round bar or number to toggle a loss."
+      title={t(
+        'Finestra de congestió de TCP Reno',
+        'Ventana de congestión de TCP Reno',
+        'TCP Reno congestion window',
+      )}
+      note={t(
+        'ssthresh inicial = 16 segments. Fes clic en qualsevol barra o número de ronda per commutar una pèrdua.',
+        'ssthresh inicial = 16 segmentos. Haz clic en cualquier barra o número de ronda para alternar una pérdida.',
+        'Initial ssthresh = 16 segments. Click any round bar or number to toggle a loss.',
+      )}
     >
       <Canvas
         height={270}
-        label={`Congestion window per round: ${trace.map((p) => String(p.cwnd)).join(', ')}.`}
+        label={t(
+          `Finestra de congestió per ronda: ${trace.map((p) => String(p.cwnd)).join(', ')}.`,
+          `Ventana de congestión por ronda: ${trace.map((p) => String(p.cwnd)).join(', ')}.`,
+          `Congestion window per round: ${trace.map((p) => String(p.cwnd)).join(', ')}.`,
+        )}
       >
         {(w) => {
           const x = linear([0, rounds], [34, w])
@@ -359,10 +443,10 @@ export function CwndFigure() {
                 strokeWidth="2.5"
               />
               <text x={w} y={262} textAnchor="end" className="soft">
-                round trip
+                {t('ronda (RTT)', 'ronda (RTT)', 'round trip')}
               </text>
               <text x={0} y={262} className="soft">
-                segments
+                {segs}
               </text>
             </>
           )
@@ -370,33 +454,87 @@ export function CwndFigure() {
       </Canvas>
       <Legend
         items={[
-          { label: 'slow start', color: 'var(--s3)' },
-          { label: 'congestion avoidance', color: 'var(--s1)' },
-          { label: 'slow start threshold', color: 'var(--ink)' },
-          { label: 'receiver window', color: 'var(--s2)' },
+          {
+            label: t(
+              'arrencada lenta (slow start)',
+              'arranque lento (slow start)',
+              'slow start',
+            ),
+            color: 'var(--s3)',
+          },
+          {
+            label: t(
+              'evitació de congestió',
+              'evitación de congestión',
+              'congestion avoidance',
+            ),
+            color: 'var(--s1)',
+          },
+          {
+            label: t(
+              "llindar d'arrencada lenta",
+              'umbral de arranque lento',
+              'slow start threshold',
+            ),
+            color: 'var(--ink)',
+          },
+          {
+            label: t(
+              'finestra de recepció',
+              'ventana de recepción',
+              'receiver window',
+            ),
+            color: 'var(--s2)',
+          },
         ]}
       />
       <Controls>
         <Segmented
-          label="Loss type to toggle"
+          label={t(
+            'Tipus de pèrdua a commutar',
+            'Tipo de pérdida a alternar',
+            'Loss type to toggle',
+          )}
           value={kind}
           options={[
-            { value: 'duplicate ACKs', label: '3 duplicate ACKs' },
-            { value: 'timeout', label: 'Timeout' },
+            {
+              value: 'duplicate ACKs',
+              label: t(
+                '3 ACK duplicats',
+                '3 ACK duplicados',
+                '3 duplicate ACKs',
+              ),
+            },
+            {
+              value: 'timeout',
+              label: t(
+                'Temporitzador (timeout)',
+                'Temporizador (timeout)',
+                'Timeout',
+              ),
+            },
           ]}
           onChange={setKind}
         />
         <Slider
-          label="Receiver window (rwnd)"
+          label={t(
+            'Finestra de recepció (rwnd)',
+            'Ventana de recepción (rwnd)',
+            'Receiver window (rwnd)',
+          )}
           value={rwnd}
           min={4}
           max={28}
-          format={(v) => `${String(v)} segments`}
+          format={(v) => plural(v, seg, segs)}
           onChange={setRwnd}
         />
         <fieldset className="sm:col-span-2">
           <legend className="mb-1.5 text-[0.95rem]">
-            Toggle loss in round
+            {t(
+              'Commuta pèrdua a la ronda',
+              'Alternar pérdida en la ronda',
+              'Toggle loss in round',
+            )}
           </legend>
           <div className="flex flex-wrap gap-1">
             {trace.map((p) => (
@@ -422,12 +560,19 @@ export function CwndFigure() {
       <Readings
         items={[
           {
-            label: 'Final ssthresh',
-            value: `${String(states.at(-1)?.ssthresh ?? 0)} segments`,
+            label: t('ssthresh final', 'ssthresh final', 'Final ssthresh'),
+            value: plural(states.at(-1)?.ssthresh ?? 0, seg, segs),
           },
           {
-            label: 'Receiver-limited rounds',
-            value: limited.length === 0 ? 'None' : list(limited),
+            label: t(
+              'Rondes limitades pel receptor',
+              'Rondas limitadas por el receptor',
+              'Receiver-limited rounds',
+            ),
+            value:
+              limited.length === 0
+                ? t('Cap', 'Ninguna', 'None')
+                : list(limited, locale),
           },
         ]}
       />

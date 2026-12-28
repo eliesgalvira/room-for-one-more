@@ -1,12 +1,48 @@
-import { useId, type ReactNode } from 'react'
+import { useId } from 'react'
+import type { ReactNode } from 'react'
 import { answered, grade } from '@/content/drills/grade.ts'
 import type { Answer } from '@/content/drills/grade.ts'
 import type { Part, Problem } from '@/content/drills/types.ts'
 import { trim } from '@/lib/format.ts'
+import { useLocale } from '@/lib/locale-context.ts'
+import type { Locale } from '@/lib/locale-context.ts'
 import { Eq, T } from './Tex.tsx'
 import { Table } from './blocks.tsx'
 
 const LETTERS = 'abcdefgh'
+
+const SINGULAR_UNIT: Readonly<Record<string, string>> = {
+  trames: 'trama',
+  sortides: 'sortida',
+  fibres: 'fibra',
+  càmeres: 'càmera',
+  hogares: 'hogar',
+  llars: 'llar',
+  paquets: 'paquet',
+  fragments: 'fragment',
+  ports: 'port',
+  segments: 'segment',
+  paquetes: 'paquete',
+  tramas: 'trama',
+  salidas: 'salida',
+  fibras: 'fibra',
+  cámaras: 'cámara',
+  segmentos: 'segmento',
+  fragmentos: 'fragmento',
+  puertos: 'puerto',
+  frames: 'frame',
+  packets: 'packet',
+  homes: 'home',
+  outputs: 'output',
+  cameras: 'camera',
+  bytes: 'byte',
+  bits: 'bit',
+  hosts: 'host',
+}
+
+function singularUnit(unit: string): string {
+  return SINGULAR_UNIT[unit] ?? unit.replace(/^(\w{3,})s$/, '$1')
+}
 
 export function Statement({ problem }: { readonly problem: Problem }) {
   return (
@@ -25,20 +61,22 @@ export function Statement({ problem }: { readonly problem: Problem }) {
   )
 }
 
-function correctText(part: Part): string {
+function correctText(part: Part, locale: Locale): string {
   const { check } = part
   switch (check.kind) {
     case 'number':
       return `${trim(check.answer, Math.abs(check.answer) < 1 ? 4 : 2)} ${
-        check.answer === 1
-          ? check.unit.replace(/^(\w{3,})s$/, '$1')
-          : check.unit
+        check.answer === 1 ? singularUnit(check.unit) : check.unit
       }`.trim()
     case 'choice':
       return check.options[check.correct] ?? ''
     case 'multi':
       return check.correct.length === 0
-        ? 'none'
+        ? locale === 'ca'
+          ? 'cap'
+          : locale === 'es'
+            ? 'ninguno'
+            : 'none'
         : check.correct.map((c) => check.options[c] ?? '').join(', ')
     case 'text':
       return check.answer
@@ -62,6 +100,7 @@ export function PartView({
   readonly revealed: boolean
   readonly children?: ReactNode
 }) {
+  const { locale, t } = useLocale()
   const id = useId()
   const unitId = useId()
   const { check } = part
@@ -85,7 +124,9 @@ export function PartView({
         </span>
         <div className="min-w-0 flex-1 space-y-3">
           <p id={id} className="max-w-[42rem] font-medium text-pretty">
-            <span className="sr-only">Part {LETTERS[index]}: </span>
+            <span className="sr-only">
+              {t('Apartat', 'Apartado', 'Part')} {LETTERS[index]}:{' '}
+            </span>
             <T>{part.ask}</T>
           </p>
           {check.kind === 'number' || check.kind === 'text' ? (
@@ -151,11 +192,25 @@ export function PartView({
             <div className="space-y-3" aria-live="polite">
               {check.kind === 'open' ? (
                 <fieldset className="max-w-[42rem] rounded-lg bg-panel px-4 py-3">
-                  <legend className="sr-only">Points in a full answer</legend>
+                  <legend className="sr-only">
+                    {t(
+                      "Punts d'una resposta completa",
+                      'Puntos de una respuesta completa',
+                      'Points in a full answer',
+                    )}
+                  </legend>
                   <p className="font-semibold">
                     {answered(part, answer)
-                      ? 'Tick the points your answer covered'
-                      : 'No answer. Expected points'}
+                      ? t(
+                          'Marca els punts que ha cobert la teva resposta',
+                          'Marca los puntos que ha cubierto tu respuesta',
+                          'Tick the points your answer covered',
+                        )
+                      : t(
+                          'Sense resposta. Punts esperats',
+                          'Sin respuesta. Puntos esperados',
+                          'No answer. Expected points',
+                        )}
                   </p>
                   {check.points.map((point, i) => (
                     <label
@@ -184,15 +239,23 @@ export function PartView({
                       className={`mr-2 font-semibold ${score === 1 ? 'text-ok' : 'text-bad'}`}
                     >
                       {score === 1
-                        ? 'Correct.'
+                        ? t('Correcte.', 'Correcto.', 'Correct.')
                         : score > 0
-                          ? 'Partially correct.'
+                          ? t(
+                              'Parcialment correcte.',
+                              'Parcialmente correcto.',
+                              'Partially correct.',
+                            )
                           : answered(part, answer)
-                            ? 'Incorrect.'
-                            : 'Unanswered.'}
+                            ? t('Incorrecte.', 'Incorrecto.', 'Incorrect.')
+                            : t(
+                                'Sense resposta.',
+                                'Sin respuesta.',
+                                'Unanswered.',
+                              )}
                     </span>
                     <strong className="num font-semibold">
-                      {correctText(part)}
+                      {correctText(part, locale)}
                     </strong>
                   </p>
                   <ol className="max-w-[46rem] space-y-2 rounded-lg bg-panel px-4 py-3">

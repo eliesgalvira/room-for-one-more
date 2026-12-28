@@ -1,6 +1,7 @@
 import katex from 'katex'
-import { Fragment, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Fragment } from 'react'
+import type { ReactNode } from 'react'
+import { LocalizedLink as Link } from '@/lib/locale.tsx'
 
 const cache = new Map<string, string>()
 

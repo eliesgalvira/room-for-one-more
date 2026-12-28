@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useLocale } from '@/lib/locale-context.ts'
 import { Eq, T } from './Tex.tsx'
 import { Button } from './controls.tsx'
 
@@ -14,6 +15,7 @@ export function Predict({
   readonly answer: number
   readonly why: string
 }) {
+  const { t } = useLocale()
   const [choice, setChoice] = useState<number>()
   return (
     <section className="rounded-lg border border-line px-4 py-5 sm:px-6">
@@ -46,7 +48,9 @@ export function Predict({
                 <span
                   className={`ml-2 font-semibold ${i === answer ? 'text-ok' : 'text-bad'}`}
                 >
-                  {i === answer ? 'Correct' : 'Incorrect'}
+                  {i === answer
+                    ? t('Correcte', 'Correcto', 'Correct')
+                    : t('Incorrecte', 'Incorrecto', 'Incorrect')}
                 </span>
               )}
             </button>
@@ -81,6 +85,7 @@ export function Worked({
   readonly problem: string
   readonly steps: ReadonlyArray<WorkedStep>
 }) {
+  const { t } = useLocale()
   const [shown, setShown] = useState(0)
   return (
     <section
@@ -115,14 +120,16 @@ export function Worked({
                 setShown(shown + 1)
               }}
             >
-              {shown === 0 ? 'First step' : 'Next step'}
+              {shown === 0
+                ? t('Primer pas', 'Primer paso', 'First step')
+                : t('Pas següent', 'Siguiente paso', 'Next step')}
             </Button>
             <Button
               onClick={() => {
                 setShown(steps.length)
               }}
             >
-              Show all
+              {t("Mostra'ls tots", 'Mostrar todos', 'Show all')}
             </Button>
           </>
         ) : (
@@ -131,7 +138,7 @@ export function Worked({
               setShown(0)
             }}
           >
-            Hide steps
+            {t('Amaga els passos', 'Ocultar pasos', 'Hide steps')}
           </Button>
         )}
       </div>
@@ -141,9 +148,12 @@ export function Worked({
 
 /** Facts with no derivation behind them. */
 export function ByHeart({ items }: { readonly items: ReadonlyArray<string> }) {
+  const { t } = useLocale()
   return (
     <section className="rounded-lg border border-line px-4 py-5 sm:px-6">
-      <h3 className="text-[1.35rem] font-semibold">Learn by heart</h3>
+      <h3 className="text-[1.35rem] font-semibold">
+        {t('Per saber de memòria', 'Para saber de memoria', 'Learn by heart')}
+      </h3>
       <ul className="mt-3 list-disc space-y-1.5 pl-5 marker:text-edge">
         {items.map((item) => (
           <li key={item}>

@@ -6,11 +6,13 @@ import { TextField } from '@/components/fields.tsx'
 import { bianchi, slidingJain } from '@/domain/contention.ts'
 import { inkOn } from '@/lib/color.ts'
 import { fix, percent, trim } from '@/lib/format.ts'
+import { useLocale } from '@/lib/locale-context.ts'
 import { linear } from '@/lib/scale.ts'
 
 const STAGES = 3
 
 export function SaturationFigure() {
+  const { t } = useLocale()
   const [n, setN] = useState(10)
   const [w0, setW0] = useState(32)
   const [errors, setErrors] = useState(0)
@@ -18,7 +20,11 @@ export function SaturationFigure() {
   const run = (stations: number, rts: boolean) =>
     bianchi(stations, w0, STAGES, rts, errors)
   const curves = [
-    { name: 'basic access', rts: false, color: 'var(--s2)' },
+    {
+      name: t('mode bàsic', 'modo básico', 'basic access'),
+      rts: false,
+      color: 'var(--s2)',
+    },
     { name: 'RTS/CTS', rts: true, color: 'var(--s1)' },
   ].map((c) => ({
     ...c,
@@ -30,15 +36,26 @@ export function SaturationFigure() {
     10
   return (
     <Figure
-      title="Saturation throughput (Bianchi model)"
-      note="8184-bit payload at 1 Mbit/s with 3 backoff doublings."
+      title={t(
+        'Cabal efectiu en saturació (model de Bianchi)',
+        'Caudal efectivo en saturación (modelo de Bianchi)',
+        'Saturation throughput (Bianchi model)',
+      )}
+      note={t(
+        'Càrrega útil de 8184 bits a 1 Mbit/s amb 3 duplicacions de backoff.',
+        'Carga útil de 8184 bits a 1 Mbit/s con 3 duplicaciones de backoff.',
+        '8184-bit payload at 1 Mbit/s with 3 backoff doublings.',
+      )}
     >
       <Canvas
         height={270}
         label={curves
-          .map(
-            (c) =>
+          .map((c) =>
+            t(
+              `${c.name} amb ${String(n)} estacions: ${fix(c.now.throughput)}`,
+              `${c.name} con ${String(n)} estaciones: ${fix(c.now.throughput)}`,
               `${c.name} with ${String(n)} stations: ${fix(c.now.throughput)}`,
+            ),
           )
           .join('. ')}
       >
@@ -100,10 +117,14 @@ export function SaturationFigure() {
                 </text>
               ))}
               <text x={w - 10} y={262} textAnchor="end" className="soft">
-                stations
+                {t('estacions', 'estaciones', 'stations')}
               </text>
               <text x={0} y={262} className="soft">
-                normalised throughput
+                {t(
+                  'cabal normalitzat',
+                  'caudal normalizado',
+                  'normalised throughput',
+                )}
               </text>
             </>
           )
@@ -112,7 +133,7 @@ export function SaturationFigure() {
       <Legend items={curves.map((c) => ({ label: c.name, color: c.color }))} />
       <Controls>
         <Slider
-          label="Stations"
+          label={t('Estacions', 'Estaciones', 'Stations')}
           value={n}
           min={2}
           max={50}
@@ -120,16 +141,24 @@ export function SaturationFigure() {
           onChange={setN}
         />
         <Segmented
-          label="Initial CWmin"
+          label={t('CWmin inicial', 'CWmin inicial', 'Initial CWmin')}
           value={w0}
           options={[8, 32, 128, 1024].map((v) => ({
             value: v,
-            label: `${String(v)} slots`,
+            label: t(
+              `${String(v)} ranures`,
+              `${String(v)} ranuras`,
+              `${String(v)} slots`,
+            ),
           }))}
           onChange={setW0}
         />
         <Slider
-          label="Frame error rate"
+          label={t(
+            "Taxa d'errors de trama",
+            'Tasa de errores de trama',
+            'Frame error rate',
+          )}
           value={errors}
           min={0}
           max={0.3}
@@ -140,10 +169,27 @@ export function SaturationFigure() {
       </Controls>
       <Readings
         items={curves.flatMap((c) => [
-          { label: `Throughput (${c.name})`, value: fix(c.now.throughput, 3) },
+          {
+            label: t(
+              `Cabal (${c.name})`,
+              `Caudal (${c.name})`,
+              `Throughput (${c.name})`,
+            ),
+            value: fix(c.now.throughput, 3),
+          },
           {
             label:
-              errors > 0 ? 'Lost to collisions / errors' : 'Lost to collisions',
+              errors > 0
+                ? t(
+                    'Perdut en col·lisions / errors',
+                    'Perdido en colisiones / errores',
+                    'Lost to collisions / errors',
+                  )
+                : t(
+                    'Perdut en col·lisions',
+                    'Perdido en colisiones',
+                    'Lost to collisions',
+                  ),
             value: percent(c.now.collisionShare),
           },
         ])}
@@ -153,13 +199,14 @@ export function SaturationFigure() {
 }
 
 const RUNS = {
-  taking: { label: 'Taking turns', text: 'ABCABCABCABCABC' },
-  random: { label: 'Random access', text: 'ABAACCBABBCACBB' },
-  capture: { label: 'One host insists', text: 'AAAAABAACAAABAC' },
+  taking: 'ABCABCABCABCABC',
+  random: 'ABAACCBABBCACBB',
+  capture: 'AAAAABAACAAABAC',
 } as const
 
 export function JainFigure() {
-  const [text, setText] = useState<string>(RUNS.random.text)
+  const { t } = useLocale()
+  const [text, setText] = useState<string>(RUNS.random)
   const [size, setSize] = useState(6)
   const [chosen, setChosen] = useState(1)
   const clean = text.toUpperCase().replace(/[^ABC]/g, '')
@@ -167,18 +214,36 @@ export function JainFigure() {
   const at = Math.min(chosen, rows.length)
   const row = rows[at - 1]
   const mean = rows.reduce((s, r) => s + r.index, 0) / Math.max(1, rows.length)
-  const missing = `needs ${String(size)} packets`
+  const missing = t(
+    `calen ${String(size)} paquets`,
+    `hacen falta ${String(size)} paquetes`,
+    `needs ${String(size)} packets`,
+  )
   const colors = { A: 'var(--s1)', B: 'var(--s2)', C: 'var(--s4)' } as const
   const colorOf = (l: string) =>
     l === 'A' ? colors.A : l === 'B' ? colors.B : colors.C
   return (
-    <Figure title="Sliding-window Jain index">
+    <Figure
+      title={t(
+        "Índex d'equitat de Jain amb finestra lliscant",
+        'Índice de equidad de Jain con ventana deslizante',
+        'Sliding-window Jain index',
+      )}
+    >
       <Canvas
         height={246}
         label={
           rows.length === 0
-            ? `${String(clean.length)} packets are too few for a window of ${String(size)}.`
-            : `Mean Jain index ${fix(mean)} over ${String(rows.length)} windows of ${String(size)}.`
+            ? t(
+                `${String(clean.length)} paquets són massa pocs per a una finestra de ${String(size)}.`,
+                `${String(clean.length)} paquetes son demasiado pocos para una ventana de ${String(size)}.`,
+                `${String(clean.length)} packets are too few for a window of ${String(size)}.`,
+              )
+            : t(
+                `Índex de Jain mitjà ${fix(mean)} sobre ${String(rows.length)} finestres de ${String(size)}.`,
+                `Índice de Jain medio ${fix(mean)} sobre ${String(rows.length)} ventanas de ${String(size)}.`,
+                `Mean Jain index ${fix(mean)} over ${String(rows.length)} windows of ${String(size)}.`,
+              )
         }
       >
         {(w) => {
@@ -256,7 +321,11 @@ export function JainFigure() {
                 />
               )}
               <text x={38} y={62} className="soft">
-                Jain index, centred on the window
+                {t(
+                  'Índex de Jain, centrat',
+                  'Índice de Jain, centrado',
+                  'Jain index, centred on the window',
+                )}
               </text>
             </>
           )
@@ -264,38 +333,80 @@ export function JainFigure() {
       </Canvas>
       <div className="flex flex-wrap gap-1.5">
         <Segmented
-          label="Who transmitted"
+          label={t(
+            'Qui ha transmès',
+            'Quién ha transmitido',
+            'Who transmitted',
+          )}
           value={text}
-          options={Object.values(RUNS).map((r) => ({
-            value: r.text,
-            label: r.label,
-          }))}
+          options={[
+            {
+              value: RUNS.taking,
+              label: t('Per torns', 'Por turnos', 'Taking turns'),
+            },
+            {
+              value: RUNS.random,
+              label: t('Accés aleatori', 'Acceso aleatorio', 'Random access'),
+            },
+            {
+              value: RUNS.capture,
+              label: t(
+                'Una estació acapara',
+                'Una estación acapara',
+                'One host insists',
+              ),
+            },
+          ]}
           onChange={setText}
         />
       </div>
       <Controls>
         <TextField
-          label="Transmission order (A, B, C)"
+          label={t(
+            'Ordre de transmissió (A, B, C)',
+            'Orden de transmisión (A, B, C)',
+            'Transmission order (A, B, C)',
+          )}
           value={text}
           onChange={(v) => {
             setText(v.slice(0, 40))
           }}
         />
         <Slider
-          label="Window size"
+          label={t(
+            'Mida de la finestra',
+            'Tamaño de la ventana',
+            'Window size',
+          )}
           value={size}
           min={3}
           max={12}
-          format={(v) => `${String(v)} packets (${trim(v / 3)} / host)`}
+          format={(v) =>
+            t(
+              `${String(v)} paquets (${trim(v / 3)} / estació)`,
+              `${String(v)} paquetes (${trim(v / 3)} / estación)`,
+              `${String(v)} packets (${trim(v / 3)} / host)`,
+            )
+          }
           onChange={setSize}
         />
         {rows.length < 2 ? null : (
           <Slider
-            label="Selected window"
+            label={t(
+              'Finestra seleccionada',
+              'Ventana seleccionada',
+              'Selected window',
+            )}
             value={at}
             min={1}
             max={rows.length}
-            format={(v) => `${String(v)} of ${String(rows.length)}`}
+            format={(v) =>
+              t(
+                `${String(v)} de ${String(rows.length)}`,
+                `${String(v)} de ${String(rows.length)}`,
+                `${String(v)} of ${String(rows.length)}`,
+              )
+            }
             onChange={setChosen}
           />
         )}
@@ -305,22 +416,29 @@ export function JainFigure() {
           {
             label:
               row === undefined
-                ? 'This window'
-                : `${row.window} has ${row.counts.join(', ')}`,
+                ? t('Aquesta finestra', 'Esta ventana', 'This window')
+                : t(
+                    `${row.window} té ${row.counts.join(', ')}`,
+                    `${row.window} tiene ${row.counts.join(', ')}`,
+                    `${row.window} has ${row.counts.join(', ')}`,
+                  ),
             value: row === undefined ? missing : fix(row.index, 3),
           },
           {
-            label: 'Mean index',
+            label: t('Índex mitjà', 'Índice medio', 'Mean index'),
             value: row === undefined ? missing : fix(mean, 3),
           },
           {
-            label: 'Worst window',
+            label: t('Pitjor finestra', 'Peor ventana', 'Worst window'),
             value:
               row === undefined
                 ? missing
                 : fix(Math.min(...rows.map((r) => r.index)), 3),
           },
-          { label: 'Lowest possible', value: '0.333' },
+          {
+            label: t('Mínim possible', 'Mínimo posible', 'Lowest possible'),
+            value: '0.333',
+          },
         ]}
       />
     </Figure>
@@ -329,6 +447,7 @@ export function JainFigure() {
 
 /** Two stations and an access point on a line. */
 export function HiddenFigure() {
+  const { t } = useLocale()
   const [far, setFar] = useState(70)
   const [rts, setRts] = useState(false)
   const range = 80
@@ -336,12 +455,24 @@ export function HiddenFigure() {
   const hidden = apart > range
   return (
     <Figure
-      title="Hidden station range"
-      note="Radio range is 80 m; station A sits 50 m left of the AP."
+      title={t(
+        'Abast en terminal ocult',
+        'Alcance en terminal oculto',
+        'Hidden station range',
+      )}
+      note={t(
+        "L'abast del senyal de ràdio és de 80 m; l'estació A és a 50 m a l'esquerra de l'AP.",
+        'El alcance de la señal de radio es de 80 m; la estación A está a 50 m a la izquierda del AP.',
+        'Radio range is 80 m; station A sits 50 m left of the AP.',
+      )}
     >
       <Canvas
         height={(w) => 160 * Math.min(w / 290, 1.7) + 8}
-        label={`Stations are ${String(apart)} metres apart and ${hidden ? 'cannot' : 'can'} hear each other.`}
+        label={t(
+          `Les estacions són a ${String(apart)} metres de distància i ${hidden ? 'no es poden' : 'es poden'} escoltar.`,
+          `Las estaciones están a ${String(apart)} metros de distancia y ${hidden ? 'no pueden' : 'pueden'} escucharse.`,
+          `Stations are ${String(apart)} metres apart and ${hidden ? 'cannot' : 'can'} hear each other.`,
+        )}
       >
         {(w) => {
           const metre = Math.min(w / 290, 1.7)
@@ -403,7 +534,11 @@ export function HiddenFigure() {
       </Canvas>
       <Controls>
         <Slider
-          label="Distance of B from AP"
+          label={t(
+            "Distància de B a l'AP",
+            'Distancia de B al AP',
+            'Distance of B from AP',
+          )}
           value={far}
           min={20}
           max={75}
@@ -414,8 +549,8 @@ export function HiddenFigure() {
           label="RTS/CTS"
           value={rts ? 'on' : 'off'}
           options={[
-            { value: 'off', label: 'Off' },
-            { value: 'on', label: 'On' },
+            { value: 'off', label: t('Desactivat', 'Desactivado', 'Off') },
+            { value: 'on', label: t('Activat', 'Activado', 'On') },
           ]}
           onChange={(v) => {
             setRts(v === 'on')
@@ -425,17 +560,35 @@ export function HiddenFigure() {
       <Readings
         items={[
           {
-            label: 'A-B distance',
+            label: t('Distància A-B', 'Distancia A-B', 'A-B distance'),
             value: `${String(apart)} m`,
           },
           {
-            label: 'B detects A via',
-            value: !hidden ? 'A signal' : rts ? 'CTS' : 'Nothing',
+            label: t(
+              'B detecta A mitjançant',
+              'B detecta a A mediante',
+              'B detects A via',
+            ),
+            value: !hidden
+              ? t("Senyal d'A", 'Señal de A', 'A signal')
+              : rts
+                ? 'CTS'
+                : t('Res', 'Nada', 'Nothing'),
             tone: hidden && !rts ? 'bad' : 'ok',
           },
           {
-            label: 'Collision loses',
-            value: rts ? 'RTS (20 B)' : 'Full data frame',
+            label: t(
+              'Una col·lisió perd',
+              'Una colisión pierde',
+              'Collision loses',
+            ),
+            value: rts
+              ? 'RTS (20 B)'
+              : t(
+                  'Trama de dades sencera',
+                  'Trama de datos entera',
+                  'Full data frame',
+                ),
           },
         ]}
       />
@@ -444,14 +597,25 @@ export function HiddenFigure() {
 }
 
 export function ChannelFigure() {
+  const { t } = useLocale()
   const [other, setOther] = useState(3)
   const channels = Array.from({ length: 13 }, (_, i) => i + 1)
   const overlap = Math.max(0, 22 - Math.abs(other - 1) * 5)
   return (
-    <Figure title="2.4 GHz channel overlap">
+    <Figure
+      title={t(
+        'Solapament de canals a 2.4 GHz',
+        'Solapamiento de canales en 2.4 GHz',
+        '2.4 GHz channel overlap',
+      )}
+    >
       <Canvas
         height={176}
-        label={`Channel 1 and channel ${String(other)} overlap by ${String(overlap)} megahertz.`}
+        label={t(
+          `El canal 1 i el canal ${String(other)} se solapen ${String(overlap)} megahertzs.`,
+          `El canal 1 y el canal ${String(other)} se solapan ${String(overlap)} megahercios.`,
+          `Channel 1 and channel ${String(other)} overlap by ${String(overlap)} megahertz.`,
+        )}
       >
         {(w) => {
           const x = linear([2399, 2485], [6, w - 6])
@@ -497,7 +661,11 @@ export function ChannelFigure() {
         }}
       </Canvas>
       <Slider
-        label="Second AP channel"
+        label={t(
+          'Canal del segon AP',
+          'Canal del segundo AP',
+          'Second AP channel',
+        )}
         value={other}
         min={1}
         max={13}
@@ -506,10 +674,21 @@ export function ChannelFigure() {
       />
       <Readings
         items={[
-          { label: 'Centre spacing', value: `${String((other - 1) * 5)} MHz` },
           {
-            label: 'Overlap',
-            value: `${String(overlap)} of 22 MHz`,
+            label: t(
+              'Separació de centres',
+              'Separación de centros',
+              'Centre spacing',
+            ),
+            value: `${String((other - 1) * 5)} MHz`,
+          },
+          {
+            label: t('Solapament', 'Solapamiento', 'Overlap'),
+            value: t(
+              `${String(overlap)} de 22 MHz`,
+              `${String(overlap)} de 22 MHz`,
+              `${String(overlap)} of 22 MHz`,
+            ),
             tone: overlap === 0 ? 'ok' : 'bad',
           },
         ]}
@@ -518,48 +697,115 @@ export function ChannelFigure() {
   )
 }
 
-const HOPS = {
-  up: {
-    label: 'Station to AP',
-    bits: '1, 0',
-    rows: [
-      ['Address 1, receiver', 'BSSID of the AP'],
-      ['Address 2, transmitter', 'station A'],
-      ['Address 3, final destination', 'station B'],
-    ],
-  },
-  down: {
-    label: 'AP to station',
-    bits: '0, 1',
-    rows: [
-      ['Address 1, receiver', 'station B'],
-      ['Address 2, transmitter', 'BSSID of the AP'],
-      ['Address 3, original source', 'station A'],
-    ],
-  },
-  direct: {
-    label: 'Ad hoc',
-    bits: '0, 0',
-    rows: [
-      ['Address 1, receiver', 'station B'],
-      ['Address 2, transmitter', 'station A'],
-      ['Address 3', 'BSSID of the cell'],
-    ],
-  },
-} as const
+type HopKey = 'up' | 'down' | 'direct'
 
 export function AddressFigure() {
-  const [hop, setHop] = useState<keyof typeof HOPS>('up')
-  const { bits, rows } = HOPS[hop]
+  const { t } = useLocale()
+  const [hop, setHop] = useState<HopKey>('up')
+  const hops = {
+    up: {
+      label: t('Estació a AP', 'Estación a AP', 'Station to AP'),
+      bits: '1, 0',
+      rows: [
+        [
+          t(
+            'Adreça 1, receptor',
+            'Dirección 1, receptor',
+            'Address 1, receiver',
+          ),
+          t("BSSID de l'AP", 'BSSID del AP', 'BSSID of the AP'),
+        ],
+        [
+          t(
+            'Adreça 2, transmissor',
+            'Dirección 2, transmisor',
+            'Address 2, transmitter',
+          ),
+          t('estació A', 'estación A', 'station A'),
+        ],
+        [
+          t(
+            'Adreça 3, destí final',
+            'Dirección 3, destino final',
+            'Address 3, final destination',
+          ),
+          t('estació B', 'estación B', 'station B'),
+        ],
+      ],
+    },
+    down: {
+      label: t('AP a estació', 'AP a estación', 'AP to station'),
+      bits: '0, 1',
+      rows: [
+        [
+          t(
+            'Adreça 1, receptor',
+            'Dirección 1, receptor',
+            'Address 1, receiver',
+          ),
+          t('estació B', 'estación B', 'station B'),
+        ],
+        [
+          t(
+            'Adreça 2, transmissor',
+            'Dirección 2, transmisor',
+            'Address 2, transmitter',
+          ),
+          t("BSSID de l'AP", 'BSSID del AP', 'BSSID of the AP'),
+        ],
+        [
+          t(
+            'Adreça 3, origen inicial',
+            'Dirección 3, origen inicial',
+            'Address 3, original source',
+          ),
+          t('estació A', 'estación A', 'station A'),
+        ],
+      ],
+    },
+    direct: {
+      label: 'Ad hoc',
+      bits: '0, 0',
+      rows: [
+        [
+          t(
+            'Adreça 1, receptor',
+            'Dirección 1, receptor',
+            'Address 1, receiver',
+          ),
+          t('estació B', 'estación B', 'station B'),
+        ],
+        [
+          t(
+            'Adreça 2, transmissor',
+            'Dirección 2, transmisor',
+            'Address 2, transmitter',
+          ),
+          t('estació A', 'estación A', 'station A'),
+        ],
+        [
+          t('Adreça 3', 'Dirección 3', 'Address 3'),
+          t('BSSID de la cel·la', 'BSSID de la celda', 'BSSID of the cell'),
+        ],
+      ],
+    },
+  } as const
+  const { bits, rows } = hops[hop]
   return (
-    <Figure title="Three-address header fields (A to B)">
+    <Figure
+      title={t(
+        "Camps d'adreça de la capçalera (A cap a B)",
+        'Campos de dirección de la cabecera (A hacia B)',
+        'Three-address header fields (A to B)',
+      )}
+    >
       <Segmented
-        label="Wireless hop"
+        label={t('Salt sense fil', 'Salto inalámbrico', 'Wireless hop')}
         value={hop}
         options={[
-          { value: 'up', label: HOPS.up.label },
-          { value: 'down', label: HOPS.down.label },
-          { value: 'direct', label: HOPS.direct.label },
+          { value: 'up', label: hops.up.label },
+          { value: 'down', label: hops.down.label },
+          { value: 'direct', label: hops.direct.label },
         ]}
         onChange={setHop}
       />

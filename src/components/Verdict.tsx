@@ -1,9 +1,23 @@
 import type { Verdict } from '@/domain/policing.ts'
+import { useLocale } from '@/lib/locale-context.ts'
+import type { Locale } from '@/lib/locale-context.ts'
 
-const NAME: Readonly<Record<Verdict, string>> = {
-  regular: 'Regular',
-  tolerated: 'Tolerated',
-  discarded: 'Discarded',
+const NAMES: Readonly<Record<Locale, Readonly<Record<Verdict, string>>>> = {
+  ca: {
+    regular: 'Regular',
+    tolerated: 'Tolerat',
+    discarded: 'Descartat',
+  },
+  es: {
+    regular: 'Regular',
+    tolerated: 'Tolerado',
+    discarded: 'Descartado',
+  },
+  en: {
+    regular: 'Regular',
+    tolerated: 'Tolerated',
+    discarded: 'Discarded',
+  },
 }
 
 const FILL: Readonly<Record<Verdict, string>> = {
@@ -48,17 +62,18 @@ export function VerdictMark({
 
 export function VerdictLabel({
   verdict,
-  name = NAME[verdict],
+  name,
 }: {
   readonly verdict: Verdict
   readonly name?: string
 }) {
+  const { locale } = useLocale()
   return (
     <span className="inline-flex items-center gap-2">
       <svg viewBox="-9 -9 18 18" className="size-4 shrink-0" aria-hidden>
         <VerdictMark verdict={verdict} x={0} y={0} />
       </svg>
-      {name}
+      {name ?? NAMES[locale][verdict]}
     </span>
   )
 }

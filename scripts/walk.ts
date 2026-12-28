@@ -1,5 +1,5 @@
-// Visits every route of a running build in Chromium, at three widths and in
-// both themes. Fails on console errors, page overflow and clipped SVG text.
+// Visits every route of a running build in Chromium, across locales, widths,
+// and themes. Fails on console errors, page overflow and clipped SVG text.
 // Usage: node scripts/walk.ts [base-url] [path ...]   SHOTS=1 keeps PNGs in shots/
 import { existsSync, mkdirSync } from 'node:fs'
 import { chromium } from 'playwright'
@@ -11,6 +11,7 @@ const widths = (process.env.WIDTHS ?? '1440,1080,390,320')
   .split(',')
   .map(Number)
 const themes = (process.env.THEMES ?? 'light,dark').split(',')
+const langs = (process.env.LANGS ?? 'ca,es,en').split(',')
 const shots = process.env.SHOTS === '1'
 if (shots) mkdirSync('shots', { recursive: true })
 
@@ -26,15 +27,27 @@ const report = (where: string, what: string) => {
   console.log(`${where}: ${what}`)
 }
 
+function withLang(path: string, lang: string): string {
+  const url = new URL(path, base)
+  if (lang === 'ca') {
+    url.searchParams.delete('lang')
+  } else {
+    url.searchParams.set('lang', lang)
+  }
+  return url.pathname + url.search
+}
+
 async function routes(): Promise<Array<string>> {
   const page = await browser.newPage()
   const found = new Set<string>(['/', '/no-such-page'])
   for (const path of found) {
     await page.goto(base + path, { waitUntil: 'networkidle' })
     const links = await page.$$eval('a[href^="/"]', (as) =>
-      as.map((a) => a.getAttribute('href')?.split('#')[0] ?? '/'),
+      as.map(
+        (a) => (a.getAttribute('href') ?? '/').split('#')[0].split('?')[0],
+      ),
     )
-    links.forEach((l) => found.add(l))
+    links.forEach((l) => found.add(l || '/'))
   }
   await page.close()
   return [...found]
@@ -101,6 +114,9 @@ function layout(page: Page): Promise<Array<string>> {
   })
 }
 
+const SKIP_BTN =
+  /^(Same problem|Go to paper|Repeat|Hand it in|Mateix problema|Ves a l'examen|Repeteix|Lliura|Mismo problema|Ir al examen|Repetir|Entregar)/
+
 /** Presses every control in the page, checking the layout after each. */
 async function play(page: Page, where: string) {
   const sliders = page.locator('main input[type=range]')
@@ -116,7 +132,7 @@ async function play(page: Page, where: string) {
   for (let i = 0; i < Math.min(await buttons.count(), 160); i += 1) {
     const btn = buttons.nth(i)
     const name = (await btn.textContent())?.trim() ?? ''
-    if (/^(Same problem|Go to paper|Repeat|Hand it in)/.test(name)) continue
+    if (SKIP_BTN.test(name)) continue
     const controls = await btn.getAttribute('aria-controls')
     await btn.click()
     for (const issue of await layout(page)) {
@@ -129,37 +145,44 @@ async function play(page: Page, where: string) {
 }
 
 const targets = only.length > 0 ? only : await routes()
-console.log(`${String(targets.length)} routes`)
-for (const theme of themes) {
-  for (const width of widths) {
-    const context = await browser.newContext({
-      viewport: { width, height: 900 },
-      reducedMotion: 'reduce',
-    })
-    await context.addCookies([{ name: 'theme', value: theme, url: base }])
-    for (const path of targets) {
-      const where = `${path} ${String(width)} ${theme}`
-      const page = await context.newPage()
-      page.on('pageerror', (e) => report(where, e.message))
-      page.on('console', (m) => {
-        if (m.type() === 'error' || m.type() === 'warning') {
-          report(where, m.text())
-        }
+console.log(`${String(targets.length)} routes x ${langs.join(',')}`)
+for (const lang of langs) {
+  for (const theme of themes) {
+    for (const width of widths) {
+      const context = await browser.newContext({
+        viewport: { width, height: 900 },
+        reducedMotion: 'reduce',
       })
-      await page.goto(base + path, { waitUntil: 'networkidle' })
-      await page.evaluate(() => document.fonts.ready)
-      for (const issue of await layout(page)) report(where, issue)
-      if (shots) {
-        const name = path.replace(/\W+/g, '_').replace(/^_|_$/g, '') || 'home'
-        await page.screenshot({
-          path: `shots/${name}-${String(width)}-${theme}.png`,
-          fullPage: true,
+      await context.addCookies([{ name: 'theme', value: theme, url: base }])
+      for (const path of targets) {
+        const url = withLang(path, lang)
+        const where = `${url} ${String(width)} ${theme}`
+        const page = await context.newPage()
+        page.on('pageerror', (e) => report(where, e.message))
+        page.on('console', (m) => {
+          if (m.type() === 'error' || m.type() === 'warning') {
+            report(where, m.text())
+          }
         })
+        await page.goto(base + url, { waitUntil: 'networkidle' })
+        await page.evaluate(() => document.fonts.ready)
+        const docLang = await page.evaluate(() => document.documentElement.lang)
+        if (docLang !== lang) {
+          report(where, `expected html[lang="${lang}"], got "${docLang}"`)
+        }
+        for (const issue of await layout(page)) report(where, issue)
+        if (shots) {
+          const name = path.replace(/\W+/g, '_').replace(/^_|_$/g, '') || 'home'
+          await page.screenshot({
+            path: `shots/${name}-${lang}-${String(width)}-${theme}.png`,
+            fullPage: true,
+          })
+        }
+        await play(page, where)
+        await page.close()
       }
-      await play(page, where)
-      await page.close()
+      await context.close()
     }
-    await context.close()
   }
 }
 await browser.close()

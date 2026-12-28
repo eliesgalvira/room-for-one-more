@@ -1,3 +1,5 @@
+import type { Locale } from './locale-context.ts'
+
 /** Fixed decimals with a real minus sign. */
 export function fix(value: number, digits = 2): string {
   const text = value.toFixed(digits)
@@ -36,13 +38,22 @@ export function tn(value: number, digits = 2): string {
   return trim(value, digits).replace('−', '-')
 }
 
-export function list(items: ReadonlyArray<string | number>): string {
+export function list(
+  items: ReadonlyArray<string | number>,
+  locale: Locale = 'en',
+): string {
   const all = items.map(String)
   const last = all.at(-1) ?? ''
-  return all.length < 2 ? last : `${all.slice(0, -1).join(', ')} and ${last}`
+  if (all.length < 2) return last
+  const conj = locale === 'ca' ? 'i' : locale === 'es' ? 'y' : 'and'
+  return `${all.slice(0, -1).join(', ')} ${conj} ${last}`
 }
 
-/** "1 frame", "2 frames". */
-export function plural(value: number, noun: string): string {
-  return `${String(value)} ${noun}${value === 1 ? '' : 's'}`
+/** "1 frame", "2 frames" (or explicit plural form for ca/es nouns). */
+export function plural(
+  value: number,
+  singular: string,
+  pluralForm = `${singular}s`,
+): string {
+  return `${String(value)} ${value === 1 ? singular : pluralForm}`
 }

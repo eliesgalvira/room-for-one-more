@@ -1,7 +1,9 @@
-import { useMemo, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { useMemo } from 'react'
+import type { ReactNode } from 'react'
 import { DRILLS } from '@/content/drills/index.ts'
-import { UNITS } from '@/content/units.ts'
+import { unitsFor } from '@/content/units.ts'
+import { useLocale } from '@/lib/locale-context.ts'
+import { LocalizedLink as Link } from '@/lib/locale.tsx'
 import { useTitle } from '@/lib/use-title.ts'
 import { LessonToc } from './LessonToc.tsx'
 import { LineMap } from './Shell.tsx'
@@ -28,17 +30,26 @@ export function Lesson({
   readonly lead: string
   readonly sections: ReadonlyArray<LessonSection>
 }) {
-  const index = UNITS.findIndex((u) => u.path === path)
-  const unit = UNITS[index]
+  const { locale, t } = useLocale()
+  const units = unitsFor(locale)
+  const index = units.findIndex((u) => u.path === path)
+  const unit = units[index]
   if (unit === undefined) {
     throw new Error(`No unit at ${path}`)
   }
-  const previous = UNITS[index - 1]
-  const next = UNITS[index + 1]
-  const drills = DRILLS.filter((d) => d.unit === path)
+  const previous = units[index - 1]
+  const next = units[index + 1]
+  const drills = DRILLS.filter((d) => d.unit === path).map((d) => ({
+    id: d.id,
+    title: d.title[locale],
+    asks: d.asks[locale],
+    minutes: d.minutes,
+  }))
+  const overviewLabel = t('Resum', 'Resumen', 'Overview')
+  const practiceLabel = t('Pràctica', 'Práctica', 'Practice')
   const tocItems = useMemo(
     () => [
-      { id: 'overview', title: 'Overview', depth: 1 as const },
+      { id: 'overview', title: overviewLabel, depth: 1 as const },
       ...sections.flatMap((s) => [
         { id: s.id, title: s.title, depth: 1 as const },
         ...(s.sub ?? []).map((sub) => ({
@@ -47,9 +58,9 @@ export function Lesson({
           depth: 2 as const,
         })),
       ]),
-      { id: 'practice', title: 'Practice', depth: 1 as const },
+      { id: 'practice', title: practiceLabel, depth: 1 as const },
     ],
-    [sections],
+    [overviewLabel, practiceLabel, sections],
   )
   useTitle(unit.title)
   return (
@@ -65,8 +76,16 @@ export function Lesson({
             </p>
             <p className="mt-4 text-[1rem] text-soft">
               {unit.marks > 0
-                ? `${String(unit.marks)}% of past final marks.`
-                : 'Lab material (not tested on the written final).'}
+                ? t(
+                    `${String(unit.marks)}% dels punts dels finals anteriors.`,
+                    `${String(unit.marks)}% de los puntos de finales anteriores.`,
+                    `${String(unit.marks)}% of past final marks.`,
+                  )
+                : t(
+                    "Material de laboratori (no entra a l'examen final escrit).",
+                    'Material de laboratorio (no entra en el examen final escrito).',
+                    'Lab material (not tested on the written final).',
+                  )}
             </p>
           </header>
           {sections.map((s) => (
@@ -82,11 +101,15 @@ export function Lesson({
             </section>
           ))}
           <section id="practice" className="mt-14 scroll-mt-16 lg:scroll-mt-6">
-            <h2 className="text-[1.9rem] sm:text-[2.2rem]">Practice</h2>
+            <h2 className="text-[1.9rem] sm:text-[2.2rem]">{practiceLabel}</h2>
             <DrillLinks drills={drills} />
           </section>
           <nav
-            aria-label="Previous and next lesson"
+            aria-label={t(
+              'Lliçó anterior i següent',
+              'Lección anterior y siguiente',
+              'Previous and next lesson',
+            )}
             className="mt-14 flex flex-wrap justify-between gap-4 border-t border-line pt-6 text-[1.05rem]"
           >
             {previous === undefined ? (
@@ -98,7 +121,7 @@ export function Lesson({
             )}
             {next === undefined ? (
               <Link to="/mock" className="prose-link">
-                Mock final →
+                {t('Simulacre', 'Simulacro', 'Mock final')} →
               </Link>
             ) : (
               <Link to={next.path} className="prose-link">

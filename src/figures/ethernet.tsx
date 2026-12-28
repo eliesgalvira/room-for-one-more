@@ -17,22 +17,30 @@ import {
 import type { SwitchEntry, Trunk } from '@/domain/ethernet.ts'
 import { inkOn } from '@/lib/color.ts'
 import { fix, list, percent, plural, trim } from '@/lib/format.ts'
+import { useLocale } from '@/lib/locale-context.ts'
 import { linear } from '@/lib/scale.ts'
 
 const HOSTS = ['A', 'B', 'C', 'D'] as const
 type Host = (typeof HOSTS)[number]
 
+interface SwitchOut {
+  readonly from: number
+  readonly ports: ReadonlyArray<number>
+  readonly src: Host
+  readonly dst: Host | 'broadcast'
+  readonly kind: 'hub' | 'flood' | 'forward' | 'drop'
+  readonly learned: boolean
+  readonly forwardPort?: number
+}
+
 /** Send frames and watch the table fill. */
 export function SwitchFigure() {
+  const { locale, t } = useLocale()
   const [device, setDevice] = useState<'switch' | 'hub'>('switch')
   const [table, setTable] = useState<Array<SwitchEntry>>([])
   const [src, setSrc] = useState<Host>('A')
   const [dst, setDst] = useState<Host | 'broadcast'>('B')
-  const [out, setOut] = useState<{
-    from: number
-    ports: ReadonlyArray<number>
-    text: string
-  }>()
+  const [out, setOut] = useState<SwitchOut>()
 
   const send = () => {
     const port = HOSTS.indexOf(src) + 1
@@ -41,39 +49,110 @@ export function SwitchFigure() {
       setOut({
         from: port,
         ports: others,
-        text: 'A hub repeats every bit on every other port. All four hosts share one collision domain.',
+        src,
+        dst,
+        kind: 'hub',
+        learned: false,
       })
       return
     }
     const result = switchFrame(table, 4, { src, dst, port })
     setTable(result.table)
-    const learned = result.learned
-      ? `Learns that ${src} is on port ${String(port)}. `
-      : ''
     const { action } = result
-    setOut(
-      action.kind === 'flood'
-        ? {
-            from: port,
-            ports: action.ports,
-            text: `${learned}${dst === 'broadcast' ? 'A broadcast goes' : `${dst} is not in the table, so the frame goes`} out of every other port.`,
-          }
-        : {
-            from: port,
-            ports: action.kind === 'forward' ? [action.port] : [],
-            text:
-              action.kind === 'forward'
-                ? `${learned}${dst} is on port ${String(action.port)}, so only that port carries the frame.`
-                : `${learned}The destination is on the port the frame came from. It is dropped.`,
-          },
-    )
+    if (action.kind === 'flood') {
+      setOut({
+        from: port,
+        ports: action.ports,
+        src,
+        dst,
+        kind: 'flood',
+        learned: result.learned,
+      })
+    } else if (action.kind === 'forward') {
+      setOut({
+        from: port,
+        ports: [action.port],
+        src,
+        dst,
+        kind: 'forward',
+        learned: result.learned,
+        forwardPort: action.port,
+      })
+    } else {
+      setOut({
+        from: port,
+        ports: [],
+        src,
+        dst,
+        kind: 'drop',
+        learned: result.learned,
+      })
+    }
   }
 
+  const outText =
+    out === undefined
+      ? undefined
+      : out.kind === 'hub'
+        ? t(
+            'Un concentrador (hub) repeteix cada bit per tots els altres ports. Tots quatre equips comparteixen un únic domini de col·lisió.',
+            'Un concentrador (hub) repite cada bit por todos los demás puertos. Los cuatro equipos comparten un único dominio de colisión.',
+            'A hub repeats every bit on every other port. All four hosts share one collision domain.',
+          )
+        : (() => {
+            const learned = out.learned
+              ? t(
+                  `Aprèn que ${out.src} és al port ${String(out.from)}. `,
+                  `Aprende que ${out.src} está en el puerto ${String(out.from)}. `,
+                  `Learns that ${out.src} is on port ${String(out.from)}. `,
+                )
+              : ''
+            if (out.kind === 'flood') {
+              return out.dst === 'broadcast'
+                ? t(
+                    `${learned}Una difusió surt per tots els altres ports.`,
+                    `${learned}Una difusión sale por todos los demás puertos.`,
+                    `${learned}A broadcast goes out of every other port.`,
+                  )
+                : t(
+                    `${learned}${out.dst} no és a la taula, així que la trama surt per tots els altres ports.`,
+                    `${learned}${out.dst} no está en la tabla, así que la trama sale por todos los demás puertos.`,
+                    `${learned}${out.dst} is not in the table, so the frame goes out of every other port.`,
+                  )
+            }
+            if (out.kind === 'forward') {
+              const p = String(out.forwardPort ?? '')
+              return t(
+                `${learned}${out.dst} és al port ${p}, així que només aquest port porta la trama.`,
+                `${learned}${out.dst} está en el puerto ${p}, así que solo ese puerto lleva la trama.`,
+                `${learned}${out.dst} is on port ${p}, so only that port carries the frame.`,
+              )
+            }
+            return t(
+              `${learned}La destinació és al mateix port d'entrada. La trama es descarta.`,
+              `${learned}El destino está en el mismo puerto de entrada. La trama se descarta.`,
+              `${learned}The destination is on the port the frame came from. It is dropped.`,
+            )
+          })()
+
   return (
-    <Figure title="Switch MAC learning">
+    <Figure
+      title={t(
+        "Aprenentatge d'adreces MAC al commutador",
+        'Aprendizaje de direcciones MAC en el conmutador',
+        'Switch MAC learning',
+      )}
+    >
       <Canvas
         height={218}
-        label={out === undefined ? 'Four hosts on one device.' : out.text}
+        label={
+          outText ??
+          t(
+            'Quatre equips en un mateix dispositiu.',
+            'Cuatro equipos en un mismo dispositivo.',
+            'Four hosts on one device.',
+          )
+        }
       >
         {(w) => {
           const cx = w / 2
@@ -138,9 +217,11 @@ export function SwitchFigure() {
                 y={115}
                 textAnchor="middle"
                 className="strong"
-                style={{ fontSize: 17 }}
+                style={{ fontSize: locale === 'en' ? 17 : 15 }}
               >
-                {device}
+                {device === 'switch'
+                  ? t('commutador', 'conmutador', 'switch')
+                  : t('concentrador', 'concentrador', 'hub')}
               </text>
               {HOSTS.map((h, i) => (
                 <text
@@ -159,13 +240,19 @@ export function SwitchFigure() {
       </Canvas>
       <Legend
         items={[
-          { label: 'frame comes in', color: 'var(--s1)' },
-          { label: 'frame goes out', color: 'var(--s2)' },
+          {
+            label: t('trama entrant', 'trama entrante', 'frame comes in'),
+            color: 'var(--s1)',
+          },
+          {
+            label: t('trama sortint', 'trama saliente', 'frame goes out'),
+            color: 'var(--s2)',
+          },
         ]}
       />
       <Controls>
         <Segmented
-          label="From"
+          label={t('Origen', 'Origen', 'From')}
           value={src}
           options={HOSTS.map((h) => ({ value: h, label: h }))}
           onChange={(h) => {
@@ -176,21 +263,24 @@ export function SwitchFigure() {
           }}
         />
         <Segmented
-          label="To"
+          label={t('Destinació', 'Destino', 'To')}
           value={dst}
           options={[
             ...HOSTS.filter((h) => h !== src).map((h) => ({
               value: h,
               label: h,
             })),
-            { value: 'broadcast', label: 'Broadcast' },
+            {
+              value: 'broadcast',
+              label: t('Difusió', 'Difusión', 'Broadcast'),
+            },
           ]}
           onChange={setDst}
         />
       </Controls>
       <Actions>
         <Button primary onClick={send}>
-          Send frame
+          {t('Envia trama', 'Enviar trama', 'Send frame')}
         </Button>
         <Button
           onClick={() => {
@@ -198,7 +288,7 @@ export function SwitchFigure() {
             setOut(undefined)
           }}
         >
-          Clear table
+          {t('Buida la taula', 'Vaciar tabla', 'Clear table')}
         </Button>
         <Button
           onClick={() => {
@@ -207,23 +297,54 @@ export function SwitchFigure() {
             setOut(undefined)
           }}
         >
-          Switch to {device === 'hub' ? 'switch' : 'hub'}
+          {device === 'hub'
+            ? t(
+                'Canvia a commutador',
+                'Cambiar a conmutador',
+                'Switch to switch',
+              )
+            : t(
+                'Canvia a concentrador',
+                'Cambiar a concentrador',
+                'Switch to hub',
+              )}
         </Button>
       </Actions>
       <p aria-live="polite" className="min-h-[3.2em] sm:min-h-[1.6em]">
-        {out?.text ?? 'Nothing sent yet.'}
+        {outText ??
+          t(
+            "Encara no s'ha enviat res.",
+            'Todavía no se ha enviado nada.',
+            'Nothing sent yet.',
+          )}
       </p>
       <Readings
         items={
           device === 'hub'
-            ? [{ label: 'Address table', value: 'none' }]
-            : HOSTS.map((h) => ({
-                label: `Address ${h}`,
-                value:
-                  table.find((e) => e.mac === h) === undefined
-                    ? 'unknown'
-                    : `port ${String(table.find((e) => e.mac === h)?.port ?? '')}`,
-              }))
+            ? [
+                {
+                  label: t(
+                    'Taula de commutació',
+                    'Tabla de conmutación',
+                    'Address table',
+                  ),
+                  value: t('cap', 'ninguna', 'none'),
+                },
+              ]
+            : HOSTS.map((h) => {
+                const entry = table.find((e) => e.mac === h)
+                return {
+                  label: t(`Adreça ${h}`, `Dirección ${h}`, `Address ${h}`),
+                  value:
+                    entry === undefined
+                      ? t('desconeguda', 'desconocida', 'unknown')
+                      : t(
+                          `port ${String(entry.port)}`,
+                          `puerto ${String(entry.port)}`,
+                          `port ${String(entry.port)}`,
+                        ),
+                }
+              })
         }
       />
     </Figure>
@@ -247,24 +368,57 @@ const TRUNKS: ReadonlyArray<Trunk> = [
 
 /** Break a link and the blocked port takes over. */
 export function TreeFigure() {
+  const { locale, t } = useLocale()
   const [root, setRoot] = useState(1)
   const [down, setDown] = useState<ReadonlyArray<string>>([])
   // The chosen root gets the lowest priority value; the rest keep their order.
   const rank = (b: number) => (b === root ? 0 : b)
-  const alive = TRUNKS.filter((t) => !down.includes(t.id))
+  const alive = TRUNKS.filter((tr) => !down.includes(tr.id))
   const { roles, roots } = spanningTree(
     BRIDGES.map((b) => rank(b.id)),
-    alive.map((t) => ({ ...t, ends: [rank(t.ends[0]), rank(t.ends[1])] })),
+    alive.map((tr) => ({
+      ...tr,
+      ends: [rank(tr.ends[0]), rank(tr.ends[1])],
+    })),
   )
   const isRoot = (b: number) => roots.includes(rank(b))
-  const blocked = alive.filter((t) =>
-    [...(roles.get(t.id)?.values() ?? [])].includes('blocked'),
+  const blocked = alive.filter((tr) =>
+    [...(roles.get(tr.id)?.values() ?? [])].includes('blocked'),
   )
+  const rootIds = list(
+    BRIDGES.filter((b) => isRoot(b.id)).map((b) => b.id),
+    locale,
+  )
+  const blockedIds =
+    blocked.length === 0
+      ? t('cap', 'ninguno', 'none')
+      : list(
+          blocked.map((tr) => tr.id),
+          locale,
+        )
   return (
-    <Figure title="Spanning tree port roles">
+    <Figure
+      title={t(
+        'Rols de port de spanning tree',
+        'Roles de puerto de spanning tree',
+        'Spanning tree port roles',
+      )}
+    >
       <Canvas
         height={256}
-        label={`${roots.length > 1 ? 'Roots are switches' : 'Root is switch'} ${list(BRIDGES.filter((b) => isRoot(b.id)).map((b) => b.id))}. Blocked links: ${blocked.length === 0 ? 'none' : list(blocked.map((t) => t.id))}.`}
+        label={
+          roots.length > 1
+            ? t(
+                `Els ponts arrel són els commutadors ${rootIds}. Enllaços bloquejats: ${blockedIds}.`,
+                `Los puentes raíz son los conmutadores ${rootIds}. Enlaces bloqueados: ${blockedIds}.`,
+                `Roots are switches ${rootIds}. Blocked links: ${blockedIds}.`,
+              )
+            : t(
+                `El pont arrel és el commutador ${rootIds}. Enllaços bloquejats: ${blockedIds}.`,
+                `El puente raíz es el conmutador ${rootIds}. Enlaces bloqueados: ${blockedIds}.`,
+                `Root is switch ${rootIds}. Blocked links: ${blockedIds}.`,
+              )
+        }
       >
         {(w) => {
           const at = (id: number) => {
@@ -273,14 +427,14 @@ export function TreeFigure() {
           }
           return (
             <>
-              {TRUNKS.map((t) => {
-                const [x1, y1] = at(t.ends[0])
-                const [x2, y2] = at(t.ends[1])
-                const dead = down.includes(t.id)
-                const role = roles.get(t.id)
-                const shut = blocked.includes(t)
+              {TRUNKS.map((tr) => {
+                const [x1, y1] = at(tr.ends[0])
+                const [x2, y2] = at(tr.ends[1])
+                const dead = down.includes(tr.id)
+                const role = roles.get(tr.id)
+                const shut = blocked.includes(tr)
                 return (
-                  <g key={t.id}>
+                  <g key={tr.id}>
                     <line
                       x1={x1}
                       y1={y1}
@@ -298,7 +452,7 @@ export function TreeFigure() {
                     />
                     {dead
                       ? null
-                      : t.ends.map((end, i) => {
+                      : tr.ends.map((end, i) => {
                           const portRole = role?.get(rank(end))
                           const [ax, ay] = i === 0 ? [x1, y1] : [x2, y2]
                           const [bx, by] = i === 0 ? [x2, y2] : [x1, y1]
@@ -360,39 +514,64 @@ export function TreeFigure() {
       </Canvas>
       <p className="text-[0.98rem] text-soft">
         {roots.length > 1
-          ? `The network has split into ${String(roots.length)} parts, and each elects its own root, in yellow.`
-          : 'The yellow switch is the root.'}{' '}
-        R marks a root port, D a designated port and the red cross a blocked
-        one.
+          ? t(
+              `La xarxa s'ha dividit en ${String(roots.length)} parts i cadascuna elegeix el seu propi pont arrel, en groc.`,
+              `La red se ha dividido en ${String(roots.length)} partes y cada una elige su propio puente raíz, en amarillo.`,
+              `The network has split into ${String(roots.length)} parts, and each elects its own root, in yellow.`,
+            )
+          : t(
+              'El commutador groc és el pont arrel.',
+              'El conmutador amarillo es el puente raíz.',
+              'The yellow switch is the root.',
+            )}{' '}
+        {t(
+          'R marca un port arrel, D un port designat i la creu vermella un de bloquejat.',
+          'R marca un puerto raíz, D un puerto designado y la cruz roja uno bloqueado.',
+          'R marks a root port, D a designated port and the red cross a blocked one.',
+        )}
       </p>
       <Controls>
         <Segmented
-          label="Lowest bridge ID"
+          label={t(
+            'Identificador de pont més baix',
+            'Identificador de puente más bajo',
+            'Lowest bridge ID',
+          )}
           value={root}
           options={BRIDGES.map((b) => ({
             value: b.id,
-            label: `Switch ${String(b.id)}`,
+            label: t(
+              `Commutador ${String(b.id)}`,
+              `Conmutador ${String(b.id)}`,
+              `Switch ${String(b.id)}`,
+            ),
           }))}
           onChange={setRoot}
         />
         <fieldset>
-          <legend className="mb-1.5 text-[0.95rem]">Unplug a link</legend>
+          <legend className="mb-1.5 text-[0.95rem]">
+            {t(
+              'Desconnecta un enllaç',
+              'Desconectar un enlace',
+              'Unplug a link',
+            )}
+          </legend>
           <div className="flex flex-wrap gap-1.5">
-            {TRUNKS.map((t) => (
+            {TRUNKS.map((tr) => (
               <button
-                key={t.id}
+                key={tr.id}
                 type="button"
-                aria-pressed={down.includes(t.id)}
+                aria-pressed={down.includes(tr.id)}
                 onClick={() => {
                   setDown(
-                    down.includes(t.id)
-                      ? down.filter((d) => d !== t.id)
-                      : [...down, t.id],
+                    down.includes(tr.id)
+                      ? down.filter((d) => d !== tr.id)
+                      : [...down, tr.id],
                   )
                 }}
                 className="num min-h-10 rounded-md border border-edge bg-raised px-3 py-1 text-[0.95rem] font-medium hover:border-ink aria-pressed:border-bad aria-pressed:line-through"
               >
-                {t.id}
+                {tr.id}
               </button>
             ))}
           </div>
@@ -400,11 +579,17 @@ export function TreeFigure() {
       </Controls>
       <Readings
         items={[
-          { label: 'Links up', value: String(alive.length) },
           {
-            label: 'Links blocked',
-            value:
-              blocked.length === 0 ? 'none' : list(blocked.map((t) => t.id)),
+            label: t('Enllaços actius', 'Enlaces activos', 'Links up'),
+            value: String(alive.length),
+          },
+          {
+            label: t(
+              'Enllaços bloquejats',
+              'Enlaces bloqueados',
+              'Links blocked',
+            ),
+            value: blockedIds,
           },
         ]}
       />
@@ -414,24 +599,79 @@ export function TreeFigure() {
 
 /** Every byte an Ethernet payload drags along. */
 export function FrameFigure() {
+  const { t } = useLocale()
   const [payload, setPayload] = useState(100)
   const [tagged, setTagged] = useState(false)
   const { padding, frame, wire } = wireBytes(payload, tagged)
   const fields = [
-    { name: 'Preamble', bytes: 8, color: 'var(--edge)' },
-    { name: 'Addresses', bytes: 12, color: 'var(--s4)' },
-    ...(tagged ? [{ name: 'VLAN tag', bytes: 4, color: 'var(--brand)' }] : []),
-    { name: 'Type', bytes: 2, color: 'var(--s2)' },
-    { name: 'Payload', bytes: payload, color: 'var(--s1)' },
-    ...(padding > 0
-      ? [{ name: 'Padding', bytes: padding, color: 'var(--line)' }]
+    {
+      id: 'preamble',
+      name: t('Preàmbul', 'Preámbulo', 'Preamble'),
+      bytes: 8,
+      color: 'var(--edge)',
+    },
+    {
+      id: 'addresses',
+      name: t('Adreces', 'Direcciones', 'Addresses'),
+      bytes: 12,
+      color: 'var(--s4)',
+    },
+    ...(tagged
+      ? [
+          {
+            id: 'vlan',
+            name: t('Etiqueta VLAN', 'Etiqueta VLAN', 'VLAN tag'),
+            bytes: 4,
+            color: 'var(--brand)',
+          },
+        ]
       : []),
-    { name: 'FCS', bytes: 4, color: 'var(--s3)' },
-    { name: 'Gap', bytes: 12, color: 'var(--edge)' },
+    {
+      id: 'type',
+      name: t('Tipus', 'Tipo', 'Type'),
+      bytes: 2,
+      color: 'var(--s2)',
+    },
+    {
+      id: 'payload',
+      name: t('Càrrega útil', 'Carga útil', 'Payload'),
+      bytes: payload,
+      color: 'var(--s1)',
+    },
+    ...(padding > 0
+      ? [
+          {
+            id: 'padding',
+            name: t('Farciment', 'Relleno', 'Padding'),
+            bytes: padding,
+            color: 'var(--line)',
+          },
+        ]
+      : []),
+    { id: 'fcs', name: 'FCS', bytes: 4, color: 'var(--s3)' },
+    {
+      id: 'gap',
+      name: t('Espai', 'Espacio', 'Gap'),
+      bytes: 12,
+      color: 'var(--edge)',
+    },
   ]
   return (
-    <Figure title="Ethernet frame overhead">
-      <Canvas height={56} label={`${String(wire)} bytes on the wire.`}>
+    <Figure
+      title={t(
+        'Sobrecàrrega de la trama Ethernet',
+        'Sobrecarga de la trama Ethernet',
+        'Ethernet frame overhead',
+      )}
+    >
+      <Canvas
+        height={56}
+        label={t(
+          `${String(wire)} bytes a la línia.`,
+          `${String(wire)} bytes en la línea.`,
+          `${String(wire)} bytes on the wire.`,
+        )}
+      >
         {(w) => {
           let at = 0
           return fields.map((f) => {
@@ -439,7 +679,7 @@ export function FrameFigure() {
             at += f.bytes
             return (
               <rect
-                key={f.name}
+                key={f.id}
                 x={(from / wire) * w}
                 y={6}
                 width={Math.max(1, (f.bytes / wire) * w - 1.5)}
@@ -454,7 +694,7 @@ export function FrameFigure() {
       </Canvas>
       <ul className="flex flex-wrap gap-x-5 gap-y-1 text-[0.95rem]">
         {fields.map((f) => (
-          <li key={f.name} className="num flex items-center gap-2">
+          <li key={f.id} className="num flex items-center gap-2">
             <span
               aria-hidden
               className="size-3.5 rounded-[3px]"
@@ -466,7 +706,7 @@ export function FrameFigure() {
       </ul>
       <Controls>
         <Slider
-          label="Payload"
+          label={t('Càrrega útil', 'Carga útil', 'Payload')}
           value={payload}
           min={1}
           max={1500}
@@ -474,11 +714,17 @@ export function FrameFigure() {
           onChange={setPayload}
         />
         <Segmented
-          label="802.1Q tag"
+          label={t('Etiqueta 802.1Q', 'Etiqueta 802.1Q', '802.1Q tag')}
           value={tagged ? 'yes' : 'no'}
           options={[
-            { value: 'no', label: 'Untagged' },
-            { value: 'yes', label: 'Tagged' },
+            {
+              value: 'no',
+              label: t('Sense etiqueta', 'Sin etiqueta', 'Untagged'),
+            },
+            {
+              value: 'yes',
+              label: t('Etiquetada', 'Etiquetada', 'Tagged'),
+            },
           ]}
           onChange={(v) => {
             setTagged(v === 'yes')
@@ -487,11 +733,24 @@ export function FrameFigure() {
       </Controls>
       <Readings
         items={[
-          { label: 'Frame size', value: `${String(frame)} bytes` },
-          { label: 'Wire bytes', value: `${String(wire)} bytes` },
-          { label: 'Efficiency', value: percent(payload / wire) },
           {
-            label: 'Effective rate (1 Gbit/s)',
+            label: t('Mida de la trama', 'Tamaño de la trama', 'Frame size'),
+            value: `${String(frame)} bytes`,
+          },
+          {
+            label: t('Bytes a la línia', 'Bytes en la línea', 'Wire bytes'),
+            value: `${String(wire)} bytes`,
+          },
+          {
+            label: t('Eficiència', 'Eficiencia', 'Efficiency'),
+            value: percent(payload / wire),
+          },
+          {
+            label: t(
+              'Velocitat efectiva (1 Gbit/s)',
+              'Velocidad efectiva (1 Gbit/s)',
+              'Effective rate (1 Gbit/s)',
+            ),
             value: `${fix((1000 * payload) / wire, 0)} Mbit/s`,
           },
         ]}
@@ -502,6 +761,7 @@ export function FrameFigure() {
 
 /** Will the sender still be talking when the collision comes back? */
 export function CollisionFigure() {
+  const { t } = useLocale()
   const [metres, setMetres] = useState(500)
   const [mbps, setMbps] = useState(100)
   const [bytes, setBytes] = useState(64)
@@ -512,12 +772,24 @@ export function CollisionFigure() {
   const until = Math.max(send, back) * 1.12
   return (
     <Figure
-      title="Minimum frame size and collision detection"
-      note="Propagation speed is 200 m/µs. Worst case: the far station starts just before the frame arrives."
+      title={t(
+        'Mida mínima de trama i detecció de col·lisions',
+        'Tamaño mínimo de trama y detección de colisiones',
+        'Minimum frame size and collision detection',
+      )}
+      note={t(
+        "Velocitat de propagació de 200 m/µs. Cas pitjor: l'estació remota comença just abans que arribi la trama.",
+        'Velocidad de propagación de 200 m/µs. Peor caso: la estación remota empieza justo antes de que llegue la trama.',
+        'Propagation speed is 200 m/µs. Worst case: the far station starts just before the frame arrives.',
+      )}
     >
       <Canvas
         height={226}
-        label={`Sending lasts ${fix(send)} microseconds, the collision returns after ${fix(back)}.`}
+        label={t(
+          `La transmissió dura ${fix(send)} microsegons i la col·lisió retorna al cap de ${fix(back)}.`,
+          `La transmisión dura ${fix(send)} microsegundos y la colisión regresa al cabo de ${fix(back)}.`,
+          `Sending lasts ${fix(send)} microseconds, the collision returns after ${fix(back)}.`,
+        )}
       >
         {(w) => {
           const x = linear([0, 1], [70, w - 70])
@@ -525,10 +797,12 @@ export function CollisionFigure() {
           return (
             <>
               <text x={x(0)} y={16} textAnchor="middle" className="strong">
-                Sender
+                {t('Emissor', 'Emisor', 'Sender')}
               </text>
               <text x={x(1)} y={16} textAnchor="middle" className="strong">
-                Far station
+                {w < 340
+                  ? t('Remota', 'Remota', 'Far')
+                  : t('Estació remota', 'Estación remota', 'Far station')}
               </text>
               {[0, 1].map((p) => (
                 <line
@@ -572,15 +846,19 @@ export function CollisionFigure() {
                 y={Math.min(212, Math.max(y(back) + 20, y(back * 0.6) + 38))}
                 className="halo"
               >
-                back at {fix(back)} µs
+                {t(
+                  `torna a ${fix(back)} µs`,
+                  `vuelve a ${fix(back)} µs`,
+                  `back at ${fix(back)} µs`,
+                )}
               </text>
               <text
                 x={x(0.5)}
-                y={y(back / 4) - 8}
+                y={Math.max(38, y(back / 4) - 8)}
                 textAnchor="middle"
                 className="soft halo"
               >
-                frame
+                {t('trama', 'trama', 'frame')}
               </text>
               <text
                 x={x(0.78)}
@@ -588,7 +866,7 @@ export function CollisionFigure() {
                 textAnchor="middle"
                 className="soft halo"
               >
-                collision
+                {t('col·lisió', 'colisión', 'collision')}
               </text>
             </>
           )
@@ -596,7 +874,7 @@ export function CollisionFigure() {
       </Canvas>
       <Controls>
         <Slider
-          label="Distance"
+          label={t('Distància', 'Distancia', 'Distance')}
           value={metres}
           min={50}
           max={2500}
@@ -605,7 +883,7 @@ export function CollisionFigure() {
           onChange={setMetres}
         />
         <Slider
-          label="Frame"
+          label={t('Trama', 'Trama', 'Frame')}
           value={bytes}
           min={64}
           max={1518}
@@ -614,7 +892,7 @@ export function CollisionFigure() {
           onChange={setBytes}
         />
         <Segmented
-          label="Line rate"
+          label={t('Velocitat de línia', 'Velocidad de línea', 'Line rate')}
           value={mbps}
           options={[10, 100, 1000].map((v) => ({
             value: v,
@@ -626,12 +904,22 @@ export function CollisionFigure() {
       <Readings
         items={[
           {
-            label: 'Collision detected',
-            value: heard ? 'Yes' : 'No (missed)',
+            label: t(
+              'Col·lisió detectada',
+              'Colisión detectada',
+              'Collision detected',
+            ),
+            value: heard
+              ? t('Sí', 'Sí', 'Yes')
+              : t('No (perduda)', 'No (perdida)', 'No (missed)'),
             tone: heard ? 'ok' : 'bad',
           },
           {
-            label: 'Minimum safe frame',
+            label: t(
+              'Trama mínima segura',
+              'Trama mínima segura',
+              'Minimum safe frame',
+            ),
             value: `${trim(Math.ceil(need), 0)} bytes`,
           },
         ]}
@@ -653,6 +941,7 @@ const MEMBERS: ReadonlyArray<{
 ]
 
 export function VlanFigure() {
+  const { locale, t } = useLocale()
   const [from, setFrom] = useState('P')
   const [trunk, setTrunk] = useState(true)
   const source = MEMBERS.find((m) => m.name === from)
@@ -664,14 +953,27 @@ export function VlanFigure() {
   const crosses = trunk || vlan === VLAN.office
   const color = (v: number) => (v === VLAN.office ? 'var(--s1)' : 'var(--s2)')
   const heard = MEMBERS.filter(reaches).map((m) => m.name)
+  const heardText =
+    heard.length === 0 ? t('ningú', 'nadie', 'nobody') : list(heard, locale)
   return (
-    <Figure title="VLAN broadcast isolation">
+    <Figure
+      title={t(
+        'Aïllament de difusió per VLAN',
+        'Aislamiento de difusión por VLAN',
+        'VLAN broadcast isolation',
+      )}
+    >
       <Canvas
         height={204}
-        label={`Broadcast from ${from} reaches ${heard.length === 0 ? 'nobody' : list(heard)}.`}
+        label={t(
+          `La difusió des de ${from} arriba a ${heardText}.`,
+          `La difusión desde ${from} llega a ${heardText}.`,
+          `Broadcast from ${from} reaches ${heardText}.`,
+        )}
       >
         {(w) => {
           const sx = (sw: 1 | 2) => (sw === 1 ? w * 0.26 : w * 0.74)
+          const boxW = Math.min(108, Math.max(88, w * 0.28))
           return (
             <>
               <line
@@ -682,12 +984,20 @@ export function VlanFigure() {
                 stroke={crosses ? color(vlan) : 'var(--line)'}
                 strokeWidth={6}
               />
-              <text x={w / 2} y={46} textAnchor="middle" className="halo">
+              <text x={w / 2} y={28} textAnchor="middle" className="halo">
                 {!crosses
-                  ? 'VLAN 20 not allowed'
+                  ? t(
+                      'VLAN 20 no permesa',
+                      'VLAN 20 no permitida',
+                      'VLAN 20 not allowed',
+                    )
                   : trunk
-                    ? `tag ${String(vlan)}`
-                    : 'no tag'}
+                    ? t(
+                        `etiqueta ${String(vlan)}`,
+                        `etiqueta ${String(vlan)}`,
+                        `tag ${String(vlan)}`,
+                      )
+                    : t('sense etiqueta', 'sin etiqueta', 'no tag')}
               </text>
               {MEMBERS.map((m) => {
                 const x =
@@ -728,9 +1038,9 @@ export function VlanFigure() {
               {([1, 2] as const).map((s) => (
                 <g key={s}>
                   <rect
-                    x={sx(s) - 44}
+                    x={sx(s) - boxW / 2}
                     y={40}
-                    width={88}
+                    width={boxW}
                     height={44}
                     rx={7}
                     fill="var(--ink)"
@@ -740,9 +1050,16 @@ export function VlanFigure() {
                     y={67}
                     textAnchor="middle"
                     className="strong"
-                    style={{ fill: 'var(--bg)' }}
+                    style={{
+                      fill: 'var(--bg)',
+                      fontSize: boxW < 100 && locale !== 'en' ? 12 : 14,
+                    }}
                   >
-                    switch {s}
+                    {t(
+                      `commutador ${String(s)}`,
+                      `conmutador ${String(s)}`,
+                      `switch ${String(s)}`,
+                    )}
                   </text>
                 </g>
               ))}
@@ -752,7 +1069,7 @@ export function VlanFigure() {
       </Canvas>
       <Controls>
         <Segmented
-          label="Broadcast from"
+          label={t('Difusió des de', 'Difusión desde', 'Broadcast from')}
           value={from}
           options={MEMBERS.map((m) => ({
             value: m.name,
@@ -761,11 +1078,29 @@ export function VlanFigure() {
           onChange={setFrom}
         />
         <Segmented
-          label="Link between switches"
+          label={t(
+            'Enllaç entre commutadors',
+            'Enlace entre conmutadores',
+            'Link between switches',
+          )}
           value={trunk ? 'trunk' : 'access'}
           options={[
-            { value: 'trunk', label: 'Trunk, tagged' },
-            { value: 'access', label: 'Access port, VLAN 10' },
+            {
+              value: 'trunk',
+              label: t(
+                'Troncal (trunk), etiquetat',
+                'Troncal (trunk), etiquetado',
+                'Trunk, tagged',
+              ),
+            },
+            {
+              value: 'access',
+              label: t(
+                "Port d'accés, VLAN 10",
+                'Puerto de acceso, VLAN 10',
+                'Access port, VLAN 10',
+              ),
+            },
           ]}
           onChange={(v) => {
             setTrunk(v === 'trunk')
@@ -775,8 +1110,15 @@ export function VlanFigure() {
       <Readings
         items={[
           {
-            label: 'Reached by broadcast',
-            value: heard.length === 0 ? 'None' : list(heard),
+            label: t(
+              'Arriba per difusió a',
+              'Alcanzado por difusión',
+              'Reached by broadcast',
+            ),
+            value:
+              heard.length === 0
+                ? t('Cap', 'Ninguno', 'None')
+                : list(heard, locale),
           },
         ]}
       />
@@ -784,65 +1126,113 @@ export function VlanFigure() {
   )
 }
 
-const ARP = {
-  local: {
-    label: '192.168.1.20, same subnet',
-    ask: 'Who has 192.168.1.20?',
-    hops: [
-      {
-        name: 'PC to server',
-        ether: ['pc', 'server'],
-        ip: ['192.168.1.10', '192.168.1.20'],
-      },
-    ],
-  },
-  remote: {
-    label: '10.0.5.7, another subnet',
-    ask: 'Who has 192.168.1.1, the gateway?',
-    hops: [
-      {
-        name: 'PC to router',
-        ether: ['pc', 'router port 1'],
-        ip: ['192.168.1.10', '10.0.5.7'],
-      },
-      {
-        name: 'Router to server',
-        ether: ['router port 2', 'server'],
-        ip: ['192.168.1.10', '10.0.5.7'],
-      },
-    ],
-  },
-} as const
-
 /** MAC addresses change at every router, IP addresses do not. */
 export function ArpFigure() {
-  const [where, setWhere] = useState<keyof typeof ARP>('remote')
-  const { ask, hops } = ARP[where]
+  const { t } = useLocale()
+  const [where, setWhere] = useState<'local' | 'remote'>('remote')
+  const arp = {
+    local: {
+      label: t(
+        '192.168.1.20, mateixa subxarxa',
+        '192.168.1.20, misma subred',
+        '192.168.1.20, same subnet',
+      ),
+      ask: t(
+        'Qui té 192.168.1.20?',
+        '¿Quién tiene 192.168.1.20?',
+        'Who has 192.168.1.20?',
+      ),
+      hops: [
+        {
+          id: 'pc-server',
+          name: t('PC a servidor', 'PC a servidor', 'PC to server'),
+          ether: ['pc', t('servidor', 'servidor', 'server')],
+          ip: ['192.168.1.10', '192.168.1.20'],
+        },
+      ],
+    },
+    remote: {
+      label: t(
+        '10.0.5.7, una altra subxarxa',
+        '10.0.5.7, otra subred',
+        '10.0.5.7, another subnet',
+      ),
+      ask: t(
+        'Qui té 192.168.1.1, la passarel·la?',
+        '¿Quién tiene 192.168.1.1, la puerta de enlace?',
+        'Who has 192.168.1.1, the gateway?',
+      ),
+      hops: [
+        {
+          id: 'pc-router',
+          name: t('PC a encaminador', 'PC a encaminador', 'PC to router'),
+          ether: [
+            'pc',
+            t(
+              "port 1 de l'encaminador",
+              'puerto 1 del encaminador',
+              'router port 1',
+            ),
+          ],
+          ip: ['192.168.1.10', '10.0.5.7'],
+        },
+        {
+          id: 'router-server',
+          name: t(
+            'Encaminador a servidor',
+            'Encaminador a servidor',
+            'Router to server',
+          ),
+          ether: [
+            t(
+              "port 2 de l'encaminador",
+              'puerto 2 del encaminador',
+              'router port 2',
+            ),
+            t('servidor', 'servidor', 'server'),
+          ],
+          ip: ['192.168.1.10', '10.0.5.7'],
+        },
+      ],
+    },
+  } as const
+  const { ask, hops } = arp[where]
   return (
-    <Figure title="ARP target and header addresses">
+    <Figure
+      title={t(
+        'Objectiu ARP i adreces de capçalera',
+        'Objetivo ARP y direcciones de cabecera',
+        'ARP target and header addresses',
+      )}
+    >
       <Segmented
-        label="Destination from 192.168.1.10/24"
+        label={t(
+          'Destinació des de 192.168.1.10/24',
+          'Destino desde 192.168.1.10/24',
+          'Destination from 192.168.1.10/24',
+        )}
         value={where}
         options={[
-          { value: 'local', label: ARP.local.label },
-          { value: 'remote', label: ARP.remote.label },
+          { value: 'local', label: arp.local.label },
+          { value: 'remote', label: arp.remote.label },
         ]}
         onChange={setWhere}
       />
       <div aria-live="polite" className="space-y-3">
         <p>
-          ARP broadcast: <strong className="font-semibold">{ask}</strong>
+          {t('Difusió ARP:', 'Difusión ARP:', 'ARP broadcast:')}{' '}
+          <strong className="font-semibold">{ask}</strong>
         </p>
         <div className="scroll-x">
           <table className="num w-full border-collapse text-[1rem]">
             <thead>
               <tr className="text-left">
                 {[
-                  'Hop',
-                  'MAC source',
-                  'MAC destination',
-                  'IP source',
-                  'IP destination',
+                  t('Salt', 'Salto', 'Hop'),
+                  t("MAC d'origen", 'MAC de origen', 'MAC source'),
+                  t('MAC de destinació', 'MAC de destino', 'MAC destination'),
+                  t("IP d'origen", 'IP de origen', 'IP source'),
+                  t('IP de destinació', 'IP de destino', 'IP destination'),
                 ].map((h) => (
                   <th
                     key={h}
@@ -855,7 +1245,7 @@ export function ArpFigure() {
             </thead>
             <tbody>
               {hops.map((h) => (
-                <tr key={h.name}>
+                <tr key={h.id}>
                   {[h.name, ...h.ether, ...h.ip].map((c, i) => (
                     <td
                       key={`${String(i)}${c}`}
@@ -878,6 +1268,7 @@ const BUFFER_KB = 1000
 
 /** Buffers, address table and fabric, with one output that cannot keep up. */
 export function InsideFigure() {
+  const { t } = useLocale()
   const [senders, setSenders] = useState(2)
   const [ms, setMs] = useState(4)
   const [pause, setPause] = useState(false)
@@ -890,12 +1281,24 @@ export function InsideFigure() {
   const row = (i: number) => 34 + i * 48
   return (
     <Figure
-      title="Output queue congestion and PAUSE"
-      note="All ports run at 1 Gbit/s towards port 4; output queue capacity is 1000 kB."
+      title={t(
+        'Congestió a la cua de sortida i PAUSE',
+        'Congestión en la cola de salida y PAUSE',
+        'Output queue congestion and PAUSE',
+      )}
+      note={t(
+        'Tots els ports operen a 1 Gbit/s cap al port 4; la capacitat de la cua de sortida és de 1000 kB.',
+        'Todos los puertos operan a 1 Gbit/s hacia el puerto 4; la capacidad de la cola de salida es de 1000 kB.',
+        'All ports run at 1 Gbit/s towards port 4; output queue capacity is 1000 kB.',
+      )}
     >
       <Canvas
         height={222}
-        label={`${plural(senders, 'port')} sending to port 4. Its queue holds ${trim(queued, 0)} of 1000 kilobytes and ${trim(lost, 0)} have been lost.`}
+        label={t(
+          `${plural(senders, 'port', 'ports')} enviant al port 4. La cua reté ${trim(queued, 0)} de 1000 kilobytes i se n'han perdut ${trim(lost, 0)}.`,
+          `${plural(senders, 'puerto', 'puertos')} enviando al puerto 4. La cola retiene ${trim(queued, 0)} de 1000 kilobytes y se han perdido ${trim(lost, 0)}.`,
+          `${plural(senders, 'port')} sending to port 4. Its queue holds ${trim(queued, 0)} of 1000 kilobytes and ${trim(lost, 0)} have been lost.`,
+        )}
       >
         {(w) => {
           const side = Math.min(120, w * 0.25)
@@ -905,10 +1308,10 @@ export function InsideFigure() {
           return (
             <>
               <text x={0} y={16} className="soft">
-                In
+                {t('Entrada', 'Entrada', 'In')}
               </text>
               <text x={right} y={16} className="soft">
-                Out
+                {t('Sortida', 'Salida', 'Out')}
               </text>
               {[0, 1, 2, 3].map((i) => {
                 const sends = i < senders
@@ -932,7 +1335,11 @@ export function InsideFigure() {
                       textAnchor="middle"
                       className={sends ? 'strong' : 'soft'}
                     >
-                      port {i + 1}
+                      {t(
+                        `port ${String(i + 1)}`,
+                        `puerto ${String(i + 1)}`,
+                        `port ${String(i + 1)}`,
+                      )}
                     </text>
                     {sends ? (
                       <line
@@ -981,7 +1388,11 @@ export function InsideFigure() {
                       textAnchor="middle"
                       className={target ? 'strong' : 'soft'}
                     >
-                      queue {i + 1}
+                      {t(
+                        `cua ${String(i + 1)}`,
+                        `cola ${String(i + 1)}`,
+                        `queue ${String(i + 1)}`,
+                      )}
                     </text>
                   </g>
                 )
@@ -1001,7 +1412,7 @@ export function InsideFigure() {
                 className="strong"
                 style={{ fill: '#14181d' }}
               >
-                MAC table
+                {t('Taula MAC', 'Tabla MAC', 'MAC table')}
               </text>
               <rect
                 x={left}
@@ -1018,7 +1429,7 @@ export function InsideFigure() {
                 className="strong"
                 style={{ fill: 'var(--bg)' }}
               >
-                fabric
+                {t('matriu', 'matriz', 'fabric')}
               </text>
             </>
           )
@@ -1026,24 +1437,46 @@ export function InsideFigure() {
       </Canvas>
       <Controls>
         <Segmented
-          label="Senders to port 4"
+          label={t(
+            'Emissors cap al port 4',
+            'Emisores hacia el puerto 4',
+            'Senders to port 4',
+          )}
           value={senders}
           options={[1, 2, 3].map((v) => ({ value: v, label: String(v) }))}
           onChange={setSenders}
         />
         <Segmented
-          label="At 80% queue"
+          label={t(
+            'En arribar al 80% de la cua',
+            'Al llegar al 80% de la cola',
+            'At 80% queue',
+          )}
           value={pause ? 'pause' : 'drop'}
           options={[
-            { value: 'drop', label: 'Drop overflow' },
-            { value: 'pause', label: 'Send PAUSE' },
+            {
+              value: 'drop',
+              label: t(
+                'Descarta excedent',
+                'Descartar exceso',
+                'Drop overflow',
+              ),
+            },
+            {
+              value: 'pause',
+              label: t('Envia PAUSE', 'Enviar PAUSE', 'Send PAUSE'),
+            },
           ]}
           onChange={(v) => {
             setPause(v === 'pause')
           }}
         />
         <Slider
-          label="Burst duration"
+          label={t(
+            'Durada de la ràfega',
+            'Duración de la ráfaga',
+            'Burst duration',
+          )}
           value={ms}
           min={0}
           max={12}
@@ -1054,13 +1487,27 @@ export function InsideFigure() {
       <Readings
         items={[
           {
-            label: 'Ingress to port 4',
+            label: t(
+              'Entrada cap al port 4',
+              'Entrada hacia el puerto 4',
+              'Ingress to port 4',
+            ),
             value: `${String(holding ? 1 : senders)} Gbit/s`,
           },
-          { label: 'Egress on port 4', value: '1 Gbit/s' },
-          { label: 'Queued', value: `${trim(queued, 0)} kB` },
           {
-            label: 'Dropped',
+            label: t(
+              'Sortida pel port 4',
+              'Salida por el puerto 4',
+              'Egress on port 4',
+            ),
+            value: '1 Gbit/s',
+          },
+          {
+            label: t('En cua', 'En cola', 'Queued'),
+            value: `${trim(queued, 0)} kB`,
+          },
+          {
+            label: t('Descartat', 'Descartado', 'Dropped'),
             value: `${trim(lost, 0)} kB`,
             tone: lost > 0 ? 'bad' : 'ok',
           },

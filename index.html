@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="ca" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <script>
@@ -10,18 +10,34 @@
           : matchMedia('(prefers-color-scheme: dark)').matches
             ? 'dark'
             : 'light'
+        var lang = new URLSearchParams(location.search).get('lang')
+        document.documentElement.lang =
+          lang === 'es' || lang === 'en' ? lang : 'ca'
       })()
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
     <meta
       name="description"
-      content="Interactive lessons and exam-style problems on network infrastructure: optical access, traffic policing, rings, SDH, Ethernet, Wi-Fi, IP and TCP."
+      content="Lliçons interactives, problemes aleatoris i simulacres cronometrats sobre infraestructures de xarxa: policia de trànsit, xarxes d'accés, Wi-Fi, anells, SDH, Ethernet, IP i TCP."
     />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://room-for-one-more.elies.site/" />
     <meta property="og:title" content="Room for One More" />
     <meta
       property="og:description"
-      content="Nine interactive lessons, randomised practice drills, and timed mock finals on network infrastructure."
+      content="Traffic policing, access networks, Wi-Fi, rings, and SDH"
+    />
+    <meta
+      property="og:image"
+      content="https://room-for-one-more.elies.site/og.png"
+    />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:image"
+      content="https://room-for-one-more.elies.site/og.png"
     />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link

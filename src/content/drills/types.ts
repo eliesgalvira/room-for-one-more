@@ -1,4 +1,5 @@
 import type { Rng } from '@/domain/rng.ts'
+import type { Locale, Localized } from '@/lib/locale-context.ts'
 
 export type Check =
   | {
@@ -49,10 +50,10 @@ export interface Problem {
 export interface Drill {
   readonly id: string
   readonly unit: string
-  readonly title: string
-  readonly asks: string
+  readonly title: Localized
+  readonly asks: Localized
   readonly minutes: number
-  readonly make: (rng: Rng) => Problem
+  readonly make: (rng: Rng, locale: Locale) => Problem
 }
 
 export function number(answer: number, unit: string, within = 0.01): Check {

@@ -13,6 +13,7 @@ import {
 } from '@/domain/sdh.ts'
 import type { Container, Load, Seat } from '@/domain/sdh.ts'
 import { fix, percent } from '@/lib/format.ts'
+import { useLocale } from '@/lib/locale-context.ts'
 
 const COLOR: Readonly<Record<Container, string>> = {
   'VC-11': 'var(--s4)',
@@ -70,25 +71,40 @@ export function SeatFigure({
   note,
   small = false,
 }: {
-  readonly title: string
+  readonly title?: string
   readonly note?: string
   /** One frame only, without the rates. */
   readonly small?: boolean
 }) {
+  const { t } = useLocale()
   const [load, setLoad] = useState<Load>(FIRST)
   const [stm, setStm] = useState(1)
   const seats = seatPlan(load, stm)
   const change = (kind: Container, by: number) => {
     setLoad({ ...load, [kind]: load[kind] + by })
   }
+  const heading =
+    title ??
+    t(
+      'Empaquetament de contenidors STM-1',
+      'Empaquetado de contenedores STM-1',
+      'STM-1 container packing',
+    )
+  const loadSummary = CONTAINERS.map(
+    (c) => `${String(load[c.id])} ${c.id}`,
+  ).join(', ')
   return (
-    <Figure title={title} {...(note === undefined ? {} : { note })}>
+    <Figure title={heading} {...(note === undefined ? {} : { note })}>
       <Canvas
         height={(w) => {
           const size = Math.min(58, (w - 60) / 7 - 6)
           return stm * (3 * (size + 6) + 14)
         }}
-        label={`${String(stm)} STM-1 frame plan carrying ${CONTAINERS.map((c) => `${String(load[c.id])} ${c.id}`).join(', ')}.`}
+        label={t(
+          `Plànol de ${String(stm)} STM-1 amb ${loadSummary}.`,
+          `Plano de ${String(stm)} STM-1 con ${loadSummary}.`,
+          `${String(stm)} STM-1 frame plan carrying ${loadSummary}.`,
+        )}
       >
         {(w) => {
           const size = Math.min(58, (w - 60) / 7 - 6)
@@ -138,7 +154,13 @@ export function SeatFigure({
                   }}
                 >
                   <span aria-hidden>−</span>
-                  <span className="sr-only">Remove one {c.id}</span>
+                  <span className="sr-only">
+                    {t(
+                      `Treu un ${c.id}`,
+                      `Quitar un ${c.id}`,
+                      `Remove one ${c.id}`,
+                    )}
+                  </span>
                 </Button>
                 <span className="num w-8 text-center font-semibold">
                   {load[c.id]}
@@ -150,13 +172,25 @@ export function SeatFigure({
                   }}
                 >
                   <span aria-hidden>+</span>
-                  <span className="sr-only">Add one {c.id}</span>
+                  <span className="sr-only">
+                    {t(
+                      `Afegeix un ${c.id}`,
+                      `Añadir un ${c.id}`,
+                      `Add one ${c.id}`,
+                    )}
+                  </span>
                 </Button>
               </div>
               <span className="num ml-auto text-right text-[1rem] leading-tight">
                 {room === 0
-                  ? 'full'
-                  : `${String(room)} more fit${room === 1 ? 's' : ''}`}
+                  ? t('ple', 'lleno', 'full')
+                  : room === 1
+                    ? t('cap 1 més', 'cabe 1 más', '1 more fits')
+                    : t(
+                        `caben ${String(room)} més`,
+                        `caben ${String(room)} más`,
+                        `${String(room)} more fit`,
+                      )}
               </span>
             </div>
           )
@@ -165,11 +199,11 @@ export function SeatFigure({
       <Actions>
         {small ? null : (
           <Segmented
-            label="Frames"
+            label={t('Trames', 'Tramas', 'Frames')}
             value={stm}
             options={[1, 2, 3].map((v) => ({
               value: v,
-              label: v === 1 ? '1 STM-1' : `${String(v)} STM-1`,
+              label: `${String(v)} STM-1`,
             }))}
             onChange={(v) => {
               setStm(v)
@@ -185,19 +219,25 @@ export function SeatFigure({
               setLoad(EMPTY_LOAD)
             }}
           >
-            Clear frame
+            {t('Buida la trama', 'Vaciar trama', 'Clear frame')}
           </Button>
         </div>
       </Actions>
       {small ? null : (
         <Readings
           items={[
-            { label: 'Carried', value: `${fix(carriedMbps(load), 1)} Mbit/s` },
             {
-              label: 'Line',
+              label: t('Transportat', 'Transportado', 'Carried'),
+              value: `${fix(carriedMbps(load), 1)} Mbit/s`,
+            },
+            {
+              label: t('Línia', 'Línea', 'Line'),
               value: `${fix(stm * 155.52, 1)} Mbit/s`,
             },
-            { label: 'Utilisation', value: percent(utilisation(load, stm)) },
+            {
+              label: t('Ocupació', 'Ocupación', 'Utilisation'),
+              value: percent(utilisation(load, stm)),
+            },
           ]}
         />
       )}
@@ -206,29 +246,64 @@ export function SeatFigure({
 }
 
 const ROWS = 9
-const AREAS = {
-  rsoh: { name: 'Regenerator section overhead', columns: 9, rows: 3 },
-  pointer: { name: 'AU pointer', columns: 9, rows: 1 },
-  msoh: { name: 'Multiplex section overhead', columns: 9, rows: 5 },
-  poh: { name: 'VC-4 path overhead', columns: 1, rows: 9 },
-  load: { name: 'C-4 payload', columns: 260, rows: 9 },
+const AREA_DIMS = {
+  rsoh: { columns: 9, rows: 3 },
+  pointer: { columns: 9, rows: 1 },
+  msoh: { columns: 9, rows: 5 },
+  poh: { columns: 1, rows: 9 },
+  load: { columns: 260, rows: 9 },
 } as const
 
-type Area = keyof typeof AREAS
+type Area = keyof typeof AREA_DIMS
 
 /** 270 columns by 9 rows, sent every 125 µs. */
 export function FrameMapFigure() {
+  const { t } = useLocale()
   const [area, setArea] = useState<Area>('load')
-  const a = AREAS[area]
-  const bytes = a.columns * a.rows
+  const areaNames: Readonly<Record<Area, string>> = {
+    rsoh: t(
+      'Sobrecàrrega de secció de regenerador',
+      'Sobrecarga de sección de regeneración',
+      'Regenerator section overhead',
+    ),
+    pointer: t('Punter AU', 'Puntero AU', 'AU pointer'),
+    msoh: t(
+      'Sobrecàrrega de secció de multiplexació',
+      'Sobrecarga de sección de multiplexación',
+      'Multiplex section overhead',
+    ),
+    poh: t(
+      'Sobrecàrrega de trajecte VC-4',
+      'Sobrecarga de trayecto VC-4',
+      'VC-4 path overhead',
+    ),
+    load: t('Càrrega útil C-4', 'Carga útil C-4', 'C-4 payload'),
+  }
+  const dims = AREA_DIMS[area]
+  const areaName = areaNames[area]
+  const bytes = dims.columns * dims.rows
+  const pointerLabel = t('Punter', 'Puntero', 'Pointer')
+  const payloadLabel = t('Càrrega útil', 'Carga útil', 'Payload')
   return (
     <Figure
-      title="STM-1 frame structure (125 µs)"
-      note="Overhead columns are enlarged for readability; an actual frame has 9 overhead columns beside 261 payload columns."
+      title={t(
+        'Estructura de la trama STM-1 (125 µs)',
+        'Estructura de la trama STM-1 (125 µs)',
+        'STM-1 frame structure (125 µs)',
+      )}
+      note={t(
+        'Les columnes de sobrecàrrega estan ampliades per facilitar la lectura; una trama real té 9 columnes de sobrecàrrega al costat de 261 columnes de càrrega útil.',
+        'Las columnas de sobrecarga están ampliadas para facilitar la lectura; una trama real tiene 9 columnas de sobrecarga junto a 261 columnas de carga útil.',
+        'Overhead columns are enlarged for readability; an actual frame has 9 overhead columns beside 261 payload columns.',
+      )}
     >
       <Canvas
         height={222}
-        label={`STM-1 frame map with ${a.name} selected, ${String(bytes)} bytes.`}
+        label={t(
+          `Mapa de la trama STM-1 amb ${areaName} seleccionat, ${String(bytes)} bytes.`,
+          `Mapa de la trama STM-1 con ${areaName} seleccionado, ${String(bytes)} bytes.`,
+          `STM-1 frame map with ${areaName} selected, ${String(bytes)} bytes.`,
+        )}
       >
         {(w) => {
           const left = 26
@@ -255,7 +330,7 @@ export function FrameMapFigure() {
             },
             {
               id: 'pointer',
-              label: 'Pointer',
+              label: pointerLabel,
               x: left,
               y: unit * 3,
               w: soh,
@@ -272,7 +347,7 @@ export function FrameMapFigure() {
             { id: 'poh', label: 'POH', x: x1, y: 0, w: poh, h: unit * 9 },
             {
               id: 'load',
-              label: 'Payload',
+              label: payloadLabel,
               x: x2,
               y: 0,
               w: w - x2,
@@ -323,33 +398,36 @@ export function FrameMapFigure() {
                 </text>
               ))}
               <text x={left} y={204} className="soft">
-                9 columns
+                {t('9 columnes', '9 columnas', '9 columns')}
               </text>
               <text x={w} y={204} textAnchor="end" className="soft">
-                261 columns
+                {t('261 columnes', '261 columnas', '261 columns')}
               </text>
             </>
           )
         }}
       </Canvas>
       <Segmented
-        label="Region"
+        label={t('Regió', 'Región', 'Region')}
         value={area}
         options={[
           { value: 'rsoh', label: 'RSOH' },
-          { value: 'pointer', label: 'Pointer' },
+          { value: 'pointer', label: pointerLabel },
           { value: 'msoh', label: 'MSOH' },
           { value: 'poh', label: 'POH' },
-          { value: 'load', label: 'Payload' },
+          { value: 'load', label: payloadLabel },
         ]}
         onChange={setArea}
       />
       <Readings
         items={[
-          { label: 'Region', value: a.name },
-          { label: 'Bytes / frame', value: String(bytes) },
+          { label: t('Regió', 'Región', 'Region'), value: areaName },
           {
-            label: 'Bit rate',
+            label: t('Bytes / trama', 'Bytes / trama', 'Bytes / frame'),
+            value: String(bytes),
+          },
+          {
+            label: t('Velocitat binària', 'Velocidad binaria', 'Bit rate'),
             value: `${fix((bytes * 8) / 125, 2)} Mbit/s`,
           },
         ]}

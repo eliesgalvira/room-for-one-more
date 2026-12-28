@@ -1,4 +1,5 @@
 import { createRng, pick } from '@/domain/rng.ts'
+import type { Locale } from '@/lib/locale-context.ts'
 import { drillById } from './drills/index.ts'
 import type { Problem } from './drills/types.ts'
 
@@ -64,7 +65,10 @@ export interface Question {
   readonly problem: Problem
 }
 
-export function buildPaper(seed: number): ReadonlyArray<Question> {
+export function buildPaper(
+  seed: number,
+  locale: Locale = 'ca',
+): ReadonlyArray<Question> {
   const rng = createRng(seed * 7919 + 17)
   return SLOTS.map(({ marks, drills }, i) => {
     const drill = drillById(pick(rng, drills))
@@ -74,10 +78,10 @@ export function buildPaper(seed: number): ReadonlyArray<Question> {
     return {
       id: drill.id,
       unit: drill.unit,
-      title: drill.title,
+      title: drill.title[locale],
       marks,
       minutes: drill.minutes,
-      problem: drill.make(createRng(seed * 104729 + i)),
+      problem: drill.make(createRng(seed * 104729 + i), locale),
     }
   })
 }
