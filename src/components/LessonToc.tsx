@@ -406,8 +406,18 @@ export function LessonToc({
           <span className="num shrink-0 font-mono text-[0.82rem]">
             {activeIndex + 1}/{items.length}
           </span>
-          <span className="min-w-0 flex-1 text-ink">
-            {open ? onThisPage : activeTitle}
+          {/* Every title shares one cell, so the bar is always as tall as the
+              longest. If it grew with the current title, it would push the page,
+              change the current section and shrink back, forever. */}
+          <span className="grid min-w-0 flex-1 items-center text-ink">
+            {items.map((item) => (
+              <span key={item.id} className="invisible col-start-1 row-start-1">
+                {item.title}
+              </span>
+            ))}
+            <span className="col-start-1 row-start-1">
+              {open ? onThisPage : activeTitle}
+            </span>
           </span>
           <svg
             viewBox="0 0 24 24"
