@@ -79,6 +79,28 @@ export function FillFigure() {
         'Max-min allocation step by step',
       )}
     >
+      <Controls>
+        <Slider
+          label={t(
+            'Capacitat de B a C',
+            'Capacidad de B a C',
+            'Capacity of B to C',
+          )}
+          value={middle}
+          min={2}
+          max={14}
+          format={(v) => `${String(v)} Gbit/s`}
+          onChange={setMiddle}
+        />
+        <Slider
+          label={t('Pes del flux 2', 'Peso del flujo 2', 'Weight of flow 2')}
+          value={weight}
+          min={1}
+          max={4}
+          format={String}
+          onChange={setWeight}
+        />
+      </Controls>
       <Canvas
         height={236}
         label={t(
@@ -196,28 +218,6 @@ export function FillFigure() {
               )}
         </Button>
       </Actions>
-      <Controls>
-        <Slider
-          label={t(
-            'Capacitat de B a C',
-            'Capacidad de B a C',
-            'Capacity of B to C',
-          )}
-          value={middle}
-          min={2}
-          max={14}
-          format={(v) => `${String(v)} Gbit/s`}
-          onChange={setMiddle}
-        />
-        <Slider
-          label={t('Pes del flux 2', 'Peso del flujo 2', 'Weight of flow 2')}
-          value={weight}
-          min={1}
-          max={4}
-          format={String}
-          onChange={setWeight}
-        />
-      </Controls>
       <Readings
         items={flows.map((f) => {
           const rate = fixed.get(f.id)
@@ -284,6 +284,47 @@ export function RingFigure() {
         'Each directed ring has 10 Gbit/s per span.',
       )}
     >
+      <Controls>
+        <Segmented
+          label={t('Tram tallat', 'Tramo cortado', 'Cut span')}
+          value={cut}
+          options={[
+            { value: -1, label: t('Cap', 'Ninguno', 'None') },
+            ...NODES.map((n, i) => ({
+              value: i,
+              label: `${n}-${name((i + 1) % 5)}`,
+            })),
+          ]}
+          onChange={setCut}
+        />
+        <Segmented
+          label={t(
+            'Mode de protecció',
+            'Modo de protección',
+            'Protection mode',
+          )}
+          value={mode}
+          options={[
+            {
+              value: 'wrap',
+              label: t(
+                'Loopback al tall',
+                'Loopback en el corte',
+                'Loopback at cut',
+              ),
+            },
+            {
+              value: 'reroute',
+              label: t(
+                "Reencaminament des de l'origen",
+                'Reencaminamiento desde el origen',
+                'Source reroute',
+              ),
+            },
+          ]}
+          onChange={setMode}
+        />
+      </Controls>
       <Canvas
         height={(w) => Math.min(w, 430)}
         label={t(
@@ -395,47 +436,6 @@ export function RingFigure() {
           )
         }}
       </Canvas>
-      <Controls>
-        <Segmented
-          label={t('Tram tallat', 'Tramo cortado', 'Cut span')}
-          value={cut}
-          options={[
-            { value: -1, label: t('Cap', 'Ninguno', 'None') },
-            ...NODES.map((n, i) => ({
-              value: i,
-              label: `${n}-${name((i + 1) % 5)}`,
-            })),
-          ]}
-          onChange={setCut}
-        />
-        <Segmented
-          label={t(
-            'Mode de protecció',
-            'Modo de protección',
-            'Protection mode',
-          )}
-          value={mode}
-          options={[
-            {
-              value: 'wrap',
-              label: t(
-                'Loopback al tall',
-                'Loopback en el corte',
-                'Loopback at cut',
-              ),
-            },
-            {
-              value: 'reroute',
-              label: t(
-                "Reencaminament des de l'origen",
-                'Reencaminamiento desde el origen',
-                'Source reroute',
-              ),
-            },
-          ]}
-          onChange={setMode}
-        />
-      </Controls>
       <div
         className="scroll-x"
         tabIndex={0}

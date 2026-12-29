@@ -161,48 +161,6 @@ export function ExchangeFigure() {
         'Time breakdown of one 802.11 exchange',
       )}
     >
-      <Canvas
-        height={132}
-        label={t(
-          `L'intercanvi dura ${fix(total, 1)} microsegons.`,
-          `El intercambio dura ${fix(total, 1)} microsegundos.`,
-          `Exchange lasts ${fix(total, 1)} microseconds.`,
-        )}
-      >
-        {(w) => {
-          const x = linear([0, total], [0, w])
-          return (
-            <>
-              <text x={0} y={14}>
-                {t(
-                  'Intercanvi complet',
-                  'Intercambio completo',
-                  'Full exchange',
-                )}
-              </text>
-              <Strip pieces={pieces} x={x} y={22} height={40} />
-              <text x={0} y={90}>
-                {t(
-                  `Només càrrega útil a ${String(phy.mbps)} Mbit/s`,
-                  `Solo carga útil a ${String(phy.mbps)} Mbit/s`,
-                  `Payload only at ${String(phy.mbps)} Mbit/s`,
-                )}
-              </text>
-              <rect
-                x={0}
-                y={98}
-                width={x(ideal)}
-                height={22}
-                rx={2}
-                fill="var(--s1)"
-                opacity="0.45"
-                className="ease"
-              />
-            </>
-          )
-        }}
-      </Canvas>
-      <Legend items={legendItems(t, true)} />
       <Controls>
         <Segmented
           label={t(
@@ -250,6 +208,48 @@ export function ExchangeFigure() {
           }}
         />
       </Controls>
+      <Canvas
+        height={132}
+        label={t(
+          `L'intercanvi dura ${fix(total, 1)} microsegons.`,
+          `El intercambio dura ${fix(total, 1)} microsegundos.`,
+          `Exchange lasts ${fix(total, 1)} microseconds.`,
+        )}
+      >
+        {(w) => {
+          const x = linear([0, total], [0, w])
+          return (
+            <>
+              <text x={0} y={14}>
+                {t(
+                  'Intercanvi complet',
+                  'Intercambio completo',
+                  'Full exchange',
+                )}
+              </text>
+              <Strip pieces={pieces} x={x} y={22} height={40} />
+              <text x={0} y={90}>
+                {t(
+                  `Només càrrega útil a ${String(phy.mbps)} Mbit/s`,
+                  `Solo carga útil a ${String(phy.mbps)} Mbit/s`,
+                  `Payload only at ${String(phy.mbps)} Mbit/s`,
+                )}
+              </text>
+              <rect
+                x={0}
+                y={98}
+                width={x(ideal)}
+                height={22}
+                rx={2}
+                fill="var(--s1)"
+                opacity="0.45"
+                className="ease"
+              />
+            </>
+          )
+        }}
+      </Canvas>
+      <Legend items={legendItems(t, true)} />
       <Readings
         items={[
           {
@@ -329,6 +329,31 @@ export function MixedFigure() {
         'Both stations send 1200-byte IP packets continuously; fast station is 802.11g at 24 Mbit/s.',
       )}
     >
+      <Controls>
+        <Segmented
+          label={t('Velocitat 802.11b', 'Velocidad 802.11b', '802.11b rate')}
+          value={slow}
+          options={[2, 5.5, 11].map((v) => ({
+            value: v,
+            label: `${String(v)} Mbit/s`,
+          }))}
+          onChange={setSlow}
+        />
+        <Segmented
+          label={t('Regla de torn', 'Regla de turno', 'Turn rule')}
+          value={txop ? 'time' : 'packet'}
+          options={[
+            { value: 'packet', label: t('1 paquet', '1 paquete', '1 packet') },
+            {
+              value: 'time',
+              label: t('TXOP de 6 ms', 'TXOP de 6 ms', '6 ms TXOP'),
+            },
+          ]}
+          onChange={(v) => {
+            setTxop(v === 'time')
+          }}
+        />
+      </Controls>
       <Canvas
         height={118}
         label={t(
@@ -403,31 +428,6 @@ export function MixedFigure() {
           )
         }}
       </Canvas>
-      <Controls>
-        <Segmented
-          label={t('Velocitat 802.11b', 'Velocidad 802.11b', '802.11b rate')}
-          value={slow}
-          options={[2, 5.5, 11].map((v) => ({
-            value: v,
-            label: `${String(v)} Mbit/s`,
-          }))}
-          onChange={setSlow}
-        />
-        <Segmented
-          label={t('Regla de torn', 'Regla de turno', 'Turn rule')}
-          value={txop ? 'time' : 'packet'}
-          options={[
-            { value: 'packet', label: t('1 paquet', '1 paquete', '1 packet') },
-            {
-              value: 'time',
-              label: t('TXOP de 6 ms', 'TXOP de 6 ms', '6 ms TXOP'),
-            },
-          ]}
-          onChange={(v) => {
-            setTxop(v === 'time')
-          }}
-        />
-      </Controls>
       <Readings
         items={[
           {
@@ -506,6 +506,19 @@ export function AggregationFigure() {
         'Pure 802.11g cell at 54 Mbit/s.',
       )}
     >
+      <Slider
+        label={t(
+          'Mida del paquet IP',
+          'Tamaño del paquete IP',
+          'IP packet size',
+        )}
+        value={payload}
+        min={60}
+        max={1500}
+        step={20}
+        format={(v) => `${String(v)} bytes`}
+        onChange={setPayload}
+      />
       <Canvas
         height={222}
         label={rows
@@ -525,19 +538,6 @@ export function AggregationFigure() {
         }}
       </Canvas>
       <Legend items={legendItems(t, false)} />
-      <Slider
-        label={t(
-          'Mida del paquet IP',
-          'Tamaño del paquete IP',
-          'IP packet size',
-        )}
-        value={payload}
-        min={60}
-        max={1500}
-        step={20}
-        format={(v) => `${String(v)} bytes`}
-        onChange={setPayload}
-      />
       <Readings
         items={[
           {
@@ -628,6 +628,52 @@ export function DcfFigure() {
         `DIFS ${String(DIFS)} µs, SIFS ${String(SIFS)} µs, data ${String(DATA)} µs, ACK ${String(ACK)} µs.`,
       )}
     >
+      <div className="grid gap-4 sm:grid-cols-3">
+        {setup.map((s, i) => {
+          const change = (patch: Partial<Setup>) => {
+            setSetup(setup.map((o, k) => (k === i ? { ...o, ...patch } : o)))
+          }
+          return (
+            <fieldset
+              key={names[i]}
+              className="grid grid-cols-[repeat(auto-fit,minmax(5.5rem,1fr))] items-end gap-x-3 gap-y-2 sm:grid-cols-1"
+            >
+              <legend className="font-semibold">{names[i]}</legend>
+              <NumberField
+                label={t(
+                  'El paquet arriba a',
+                  'El paquete llega en',
+                  'Packet arrives at',
+                )}
+                unit="µs"
+                max={2000}
+                value={s.arrival}
+                onChange={(arrival) => {
+                  change({ arrival })
+                }}
+              />
+              <NumberField
+                label={t('Primer backoff', 'Primer backoff', 'First backoff')}
+                unit="µs"
+                max={2000}
+                value={s.first}
+                onChange={(first) => {
+                  change({ first })
+                }}
+              />
+              <NumberField
+                label={t('Segon backoff', 'Segundo backoff', 'Second backoff')}
+                unit="µs"
+                max={2000}
+                value={s.second}
+                onChange={(second) => {
+                  change({ second })
+                }}
+              />
+            </fieldset>
+          )
+        })}
+      </div>
       <Canvas height={232} label={story}>
         {(w) => {
           const x = linear([0, run.end], [w < 520 ? 24 : 88, w - 6])
@@ -775,49 +821,6 @@ export function DcfFigure() {
           {t('Reinicia', 'Reiniciar', 'Reset')}
         </Button>
       </Actions>
-      <div className="grid gap-4 sm:grid-cols-3">
-        {setup.map((s, i) => {
-          const change = (patch: Partial<Setup>) => {
-            setSetup(setup.map((o, k) => (k === i ? { ...o, ...patch } : o)))
-          }
-          return (
-            <fieldset key={names[i]} className="space-y-2">
-              <legend className="font-semibold">{names[i]}</legend>
-              <NumberField
-                label={t(
-                  'El paquet arriba a',
-                  'El paquete llega en',
-                  'Packet arrives at',
-                )}
-                unit="µs"
-                max={2000}
-                value={s.arrival}
-                onChange={(arrival) => {
-                  change({ arrival })
-                }}
-              />
-              <NumberField
-                label={t('Primer backoff', 'Primer backoff', 'First backoff')}
-                unit="µs"
-                max={2000}
-                value={s.first}
-                onChange={(first) => {
-                  change({ first })
-                }}
-              />
-              <NumberField
-                label={t('Segon backoff', 'Segundo backoff', 'Second backoff')}
-                unit="µs"
-                max={2000}
-                value={s.second}
-                onChange={(second) => {
-                  change({ second })
-                }}
-              />
-            </fieldset>
-          )
-        })}
-      </div>
     </Figure>
   )
 }

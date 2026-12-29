@@ -95,41 +95,6 @@ export function SeatFigure({
   ).join(', ')
   return (
     <Figure title={heading} {...(note === undefined ? {} : { note })}>
-      <Canvas
-        height={(w) => {
-          const size = Math.min(58, (w - 60) / 7 - 6)
-          return stm * (3 * (size + 6) + 14)
-        }}
-        label={t(
-          `Plànol de ${String(stm)} STM-1 amb ${loadSummary}.`,
-          `Plano de ${String(stm)} STM-1 con ${loadSummary}.`,
-          `${String(stm)} STM-1 frame plan carrying ${loadSummary}.`,
-        )}
-      >
-        {(w) => {
-          const size = Math.min(58, (w - 60) / 7 - 6)
-          return seats.map((seat, i) => {
-            const row = Math.floor(i / 7)
-            const block = Math.floor(row / 3)
-            const y = row * (size + 6) + block * 14 + 4
-            return (
-              <g key={i}>
-                {i % 7 === 0 ? (
-                  <text x={0} y={y + size / 2 + 5} className="soft">
-                    TUG-3
-                  </text>
-                ) : null}
-                <SeatBox
-                  seat={seat}
-                  x={56 + (i % 7) * (size + 6)}
-                  y={y}
-                  size={size}
-                />
-              </g>
-            )
-          })
-        }}
-      </Canvas>
       <div className={`grid gap-x-8 ${small ? '' : 'sm:grid-cols-2'}`}>
         {CONTAINERS.map((c) => {
           const room = roomFor(c.id, load, stm)
@@ -223,6 +188,41 @@ export function SeatFigure({
           </Button>
         </div>
       </Actions>
+      <Canvas
+        height={(w) => {
+          const size = Math.min(58, (w - 60) / 7 - 6)
+          return stm * (3 * (size + 6) + 14)
+        }}
+        label={t(
+          `Plànol de ${String(stm)} STM-1 amb ${loadSummary}.`,
+          `Plano de ${String(stm)} STM-1 con ${loadSummary}.`,
+          `${String(stm)} STM-1 frame plan carrying ${loadSummary}.`,
+        )}
+      >
+        {(w) => {
+          const size = Math.min(58, (w - 60) / 7 - 6)
+          return seats.map((seat, i) => {
+            const row = Math.floor(i / 7)
+            const block = Math.floor(row / 3)
+            const y = row * (size + 6) + block * 14 + 4
+            return (
+              <g key={i}>
+                {i % 7 === 0 ? (
+                  <text x={0} y={y + size / 2 + 5} className="soft">
+                    TUG-3
+                  </text>
+                ) : null}
+                <SeatBox
+                  seat={seat}
+                  x={56 + (i % 7) * (size + 6)}
+                  y={y}
+                  size={size}
+                />
+              </g>
+            )
+          })
+        }}
+      </Canvas>
       {small ? null : (
         <Readings
           items={[
@@ -297,6 +297,18 @@ export function FrameMapFigure() {
         'Overhead columns are enlarged for readability; an actual frame has 9 overhead columns beside 261 payload columns.',
       )}
     >
+      <Segmented
+        label={t('Regió', 'Región', 'Region')}
+        value={area}
+        options={[
+          { value: 'rsoh', label: 'RSOH' },
+          { value: 'pointer', label: pointerLabel },
+          { value: 'msoh', label: 'MSOH' },
+          { value: 'poh', label: 'POH' },
+          { value: 'load', label: payloadLabel },
+        ]}
+        onChange={setArea}
+      />
       <Canvas
         height={222}
         label={t(
@@ -407,18 +419,6 @@ export function FrameMapFigure() {
           )
         }}
       </Canvas>
-      <Segmented
-        label={t('Regió', 'Región', 'Region')}
-        value={area}
-        options={[
-          { value: 'rsoh', label: 'RSOH' },
-          { value: 'pointer', label: pointerLabel },
-          { value: 'msoh', label: 'MSOH' },
-          { value: 'poh', label: 'POH' },
-          { value: 'load', label: payloadLabel },
-        ]}
-        onChange={setArea}
-      />
       <Readings
         items={[
           { label: t('Regió', 'Región', 'Region'), value: areaName },

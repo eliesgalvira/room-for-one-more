@@ -143,6 +143,66 @@ export function SwitchFigure() {
         'Switch MAC learning',
       )}
     >
+      <Controls>
+        <Segmented
+          label={t('Origen', 'Origen', 'From')}
+          value={src}
+          options={HOSTS.map((h) => ({ value: h, label: h }))}
+          onChange={(h) => {
+            setSrc(h)
+            if (h === dst) {
+              setDst(HOSTS.find((o) => o !== h) ?? 'broadcast')
+            }
+          }}
+        />
+        <Segmented
+          label={t('Destinació', 'Destino', 'To')}
+          value={dst}
+          options={[
+            ...HOSTS.filter((h) => h !== src).map((h) => ({
+              value: h,
+              label: h,
+            })),
+            {
+              value: 'broadcast',
+              label: t('Difusió', 'Difusión', 'Broadcast'),
+            },
+          ]}
+          onChange={setDst}
+        />
+      </Controls>
+      <Actions>
+        <Button primary onClick={send}>
+          {t('Envia trama', 'Enviar trama', 'Send frame')}
+        </Button>
+        <Button
+          onClick={() => {
+            setTable([])
+            setOut(undefined)
+          }}
+        >
+          {t('Buida la taula', 'Vaciar tabla', 'Clear table')}
+        </Button>
+        <Button
+          onClick={() => {
+            setDevice(device === 'hub' ? 'switch' : 'hub')
+            setTable([])
+            setOut(undefined)
+          }}
+        >
+          {device === 'hub'
+            ? t(
+                'Canvia a commutador',
+                'Cambiar a conmutador',
+                'Switch to switch',
+              )
+            : t(
+                'Canvia a concentrador',
+                'Cambiar a concentrador',
+                'Switch to hub',
+              )}
+        </Button>
+      </Actions>
       <Canvas
         height={218}
         label={
@@ -250,66 +310,6 @@ export function SwitchFigure() {
           },
         ]}
       />
-      <Controls>
-        <Segmented
-          label={t('Origen', 'Origen', 'From')}
-          value={src}
-          options={HOSTS.map((h) => ({ value: h, label: h }))}
-          onChange={(h) => {
-            setSrc(h)
-            if (h === dst) {
-              setDst(HOSTS.find((o) => o !== h) ?? 'broadcast')
-            }
-          }}
-        />
-        <Segmented
-          label={t('Destinació', 'Destino', 'To')}
-          value={dst}
-          options={[
-            ...HOSTS.filter((h) => h !== src).map((h) => ({
-              value: h,
-              label: h,
-            })),
-            {
-              value: 'broadcast',
-              label: t('Difusió', 'Difusión', 'Broadcast'),
-            },
-          ]}
-          onChange={setDst}
-        />
-      </Controls>
-      <Actions>
-        <Button primary onClick={send}>
-          {t('Envia trama', 'Enviar trama', 'Send frame')}
-        </Button>
-        <Button
-          onClick={() => {
-            setTable([])
-            setOut(undefined)
-          }}
-        >
-          {t('Buida la taula', 'Vaciar tabla', 'Clear table')}
-        </Button>
-        <Button
-          onClick={() => {
-            setDevice(device === 'hub' ? 'switch' : 'hub')
-            setTable([])
-            setOut(undefined)
-          }}
-        >
-          {device === 'hub'
-            ? t(
-                'Canvia a commutador',
-                'Cambiar a conmutador',
-                'Switch to switch',
-              )
-            : t(
-                'Canvia a concentrador',
-                'Cambiar a concentrador',
-                'Switch to hub',
-              )}
-        </Button>
-      </Actions>
       <p aria-live="polite" className="min-h-[3.2em] sm:min-h-[1.6em]">
         {outText ??
           t(
@@ -404,6 +404,53 @@ export function TreeFigure() {
         'Spanning tree port roles',
       )}
     >
+      <Controls>
+        <Segmented
+          label={t(
+            'Identificador de pont més baix',
+            'Identificador de puente más bajo',
+            'Lowest bridge ID',
+          )}
+          value={root}
+          options={BRIDGES.map((b) => ({
+            value: b.id,
+            label: t(
+              `Commutador ${String(b.id)}`,
+              `Conmutador ${String(b.id)}`,
+              `Switch ${String(b.id)}`,
+            ),
+          }))}
+          onChange={setRoot}
+        />
+        <fieldset>
+          <legend className="mb-1.5 text-[0.95rem]">
+            {t(
+              'Desconnecta un enllaç',
+              'Desconectar un enlace',
+              'Unplug a link',
+            )}
+          </legend>
+          <div className="flex flex-wrap gap-1.5">
+            {TRUNKS.map((tr) => (
+              <button
+                key={tr.id}
+                type="button"
+                aria-pressed={down.includes(tr.id)}
+                onClick={() => {
+                  setDown(
+                    down.includes(tr.id)
+                      ? down.filter((d) => d !== tr.id)
+                      : [...down, tr.id],
+                  )
+                }}
+                className="num min-h-10 rounded-md border border-edge bg-raised px-3 py-1 text-[0.95rem] font-medium hover:border-ink aria-pressed:border-bad aria-pressed:line-through"
+              >
+                {tr.id}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      </Controls>
       <Canvas
         height={256}
         label={
@@ -530,53 +577,6 @@ export function TreeFigure() {
           'R marks a root port, D a designated port and the red cross a blocked one.',
         )}
       </p>
-      <Controls>
-        <Segmented
-          label={t(
-            'Identificador de pont més baix',
-            'Identificador de puente más bajo',
-            'Lowest bridge ID',
-          )}
-          value={root}
-          options={BRIDGES.map((b) => ({
-            value: b.id,
-            label: t(
-              `Commutador ${String(b.id)}`,
-              `Conmutador ${String(b.id)}`,
-              `Switch ${String(b.id)}`,
-            ),
-          }))}
-          onChange={setRoot}
-        />
-        <fieldset>
-          <legend className="mb-1.5 text-[0.95rem]">
-            {t(
-              'Desconnecta un enllaç',
-              'Desconectar un enlace',
-              'Unplug a link',
-            )}
-          </legend>
-          <div className="flex flex-wrap gap-1.5">
-            {TRUNKS.map((tr) => (
-              <button
-                key={tr.id}
-                type="button"
-                aria-pressed={down.includes(tr.id)}
-                onClick={() => {
-                  setDown(
-                    down.includes(tr.id)
-                      ? down.filter((d) => d !== tr.id)
-                      : [...down, tr.id],
-                  )
-                }}
-                className="num min-h-10 rounded-md border border-edge bg-raised px-3 py-1 text-[0.95rem] font-medium hover:border-ink aria-pressed:border-bad aria-pressed:line-through"
-              >
-                {tr.id}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-      </Controls>
       <Readings
         items={[
           {
@@ -664,6 +664,33 @@ export function FrameFigure() {
         'Ethernet frame overhead',
       )}
     >
+      <Controls>
+        <Slider
+          label={t('Càrrega útil', 'Carga útil', 'Payload')}
+          value={payload}
+          min={1}
+          max={1500}
+          format={(v) => `${String(v)} bytes`}
+          onChange={setPayload}
+        />
+        <Segmented
+          label={t('Etiqueta 802.1Q', 'Etiqueta 802.1Q', '802.1Q tag')}
+          value={tagged ? 'yes' : 'no'}
+          options={[
+            {
+              value: 'no',
+              label: t('Sense etiqueta', 'Sin etiqueta', 'Untagged'),
+            },
+            {
+              value: 'yes',
+              label: t('Etiquetada', 'Etiquetada', 'Tagged'),
+            },
+          ]}
+          onChange={(v) => {
+            setTagged(v === 'yes')
+          }}
+        />
+      </Controls>
       <Canvas
         height={56}
         label={t(
@@ -704,33 +731,6 @@ export function FrameFigure() {
           </li>
         ))}
       </ul>
-      <Controls>
-        <Slider
-          label={t('Càrrega útil', 'Carga útil', 'Payload')}
-          value={payload}
-          min={1}
-          max={1500}
-          format={(v) => `${String(v)} bytes`}
-          onChange={setPayload}
-        />
-        <Segmented
-          label={t('Etiqueta 802.1Q', 'Etiqueta 802.1Q', '802.1Q tag')}
-          value={tagged ? 'yes' : 'no'}
-          options={[
-            {
-              value: 'no',
-              label: t('Sense etiqueta', 'Sin etiqueta', 'Untagged'),
-            },
-            {
-              value: 'yes',
-              label: t('Etiquetada', 'Etiquetada', 'Tagged'),
-            },
-          ]}
-          onChange={(v) => {
-            setTagged(v === 'yes')
-          }}
-        />
-      </Controls>
       <Readings
         items={[
           {
@@ -783,6 +783,35 @@ export function CollisionFigure() {
         'Propagation speed is 200 m/µs. Worst case: the far station starts just before the frame arrives.',
       )}
     >
+      <Controls>
+        <Slider
+          label={t('Distància', 'Distancia', 'Distance')}
+          value={metres}
+          min={50}
+          max={2500}
+          step={50}
+          format={(v) => `${String(v)} m`}
+          onChange={setMetres}
+        />
+        <Slider
+          label={t('Trama', 'Trama', 'Frame')}
+          value={bytes}
+          min={64}
+          max={1518}
+          step={2}
+          format={(v) => `${String(v)} bytes`}
+          onChange={setBytes}
+        />
+        <Segmented
+          label={t('Velocitat de línia', 'Velocidad de línea', 'Line rate')}
+          value={mbps}
+          options={[10, 100, 1000].map((v) => ({
+            value: v,
+            label: `${String(v)} Mbit/s`,
+          }))}
+          onChange={setMbps}
+        />
+      </Controls>
       <Canvas
         height={226}
         label={t(
@@ -872,35 +901,6 @@ export function CollisionFigure() {
           )
         }}
       </Canvas>
-      <Controls>
-        <Slider
-          label={t('Distància', 'Distancia', 'Distance')}
-          value={metres}
-          min={50}
-          max={2500}
-          step={50}
-          format={(v) => `${String(v)} m`}
-          onChange={setMetres}
-        />
-        <Slider
-          label={t('Trama', 'Trama', 'Frame')}
-          value={bytes}
-          min={64}
-          max={1518}
-          step={2}
-          format={(v) => `${String(v)} bytes`}
-          onChange={setBytes}
-        />
-        <Segmented
-          label={t('Velocitat de línia', 'Velocidad de línea', 'Line rate')}
-          value={mbps}
-          options={[10, 100, 1000].map((v) => ({
-            value: v,
-            label: `${String(v)} Mbit/s`,
-          }))}
-          onChange={setMbps}
-        />
-      </Controls>
       <Readings
         items={[
           {
@@ -963,6 +963,46 @@ export function VlanFigure() {
         'VLAN broadcast isolation',
       )}
     >
+      <Controls>
+        <Segmented
+          label={t('Difusió des de', 'Difusión desde', 'Broadcast from')}
+          value={from}
+          options={MEMBERS.map((m) => ({
+            value: m.name,
+            label: `${m.name}, VLAN ${String(m.vlan)}`,
+          }))}
+          onChange={setFrom}
+        />
+        <Segmented
+          label={t(
+            'Enllaç entre commutadors',
+            'Enlace entre conmutadores',
+            'Link between switches',
+          )}
+          value={trunk ? 'trunk' : 'access'}
+          options={[
+            {
+              value: 'trunk',
+              label: t(
+                'Troncal (trunk), etiquetat',
+                'Troncal (trunk), etiquetado',
+                'Trunk, tagged',
+              ),
+            },
+            {
+              value: 'access',
+              label: t(
+                "Port d'accés, VLAN 10",
+                'Puerto de acceso, VLAN 10',
+                'Access port, VLAN 10',
+              ),
+            },
+          ]}
+          onChange={(v) => {
+            setTrunk(v === 'trunk')
+          }}
+        />
+      </Controls>
       <Canvas
         height={204}
         label={t(
@@ -1067,46 +1107,6 @@ export function VlanFigure() {
           )
         }}
       </Canvas>
-      <Controls>
-        <Segmented
-          label={t('Difusió des de', 'Difusión desde', 'Broadcast from')}
-          value={from}
-          options={MEMBERS.map((m) => ({
-            value: m.name,
-            label: `${m.name}, VLAN ${String(m.vlan)}`,
-          }))}
-          onChange={setFrom}
-        />
-        <Segmented
-          label={t(
-            'Enllaç entre commutadors',
-            'Enlace entre conmutadores',
-            'Link between switches',
-          )}
-          value={trunk ? 'trunk' : 'access'}
-          options={[
-            {
-              value: 'trunk',
-              label: t(
-                'Troncal (trunk), etiquetat',
-                'Troncal (trunk), etiquetado',
-                'Trunk, tagged',
-              ),
-            },
-            {
-              value: 'access',
-              label: t(
-                "Port d'accés, VLAN 10",
-                'Puerto de acceso, VLAN 10',
-                'Access port, VLAN 10',
-              ),
-            },
-          ]}
-          onChange={(v) => {
-            setTrunk(v === 'trunk')
-          }}
-        />
-      </Controls>
       <Readings
         items={[
           {
@@ -1292,6 +1292,55 @@ export function InsideFigure() {
         'All ports run at 1 Gbit/s towards port 4; output queue capacity is 1000 kB.',
       )}
     >
+      <Controls>
+        <Segmented
+          label={t(
+            'Emissors cap al port 4',
+            'Emisores hacia el puerto 4',
+            'Senders to port 4',
+          )}
+          value={senders}
+          options={[1, 2, 3].map((v) => ({ value: v, label: String(v) }))}
+          onChange={setSenders}
+        />
+        <Segmented
+          label={t(
+            'En arribar al 80% de la cua',
+            'Al llegar al 80% de la cola',
+            'At 80% queue',
+          )}
+          value={pause ? 'pause' : 'drop'}
+          options={[
+            {
+              value: 'drop',
+              label: t(
+                'Descarta excedent',
+                'Descartar exceso',
+                'Drop overflow',
+              ),
+            },
+            {
+              value: 'pause',
+              label: t('Envia PAUSE', 'Enviar PAUSE', 'Send PAUSE'),
+            },
+          ]}
+          onChange={(v) => {
+            setPause(v === 'pause')
+          }}
+        />
+        <Slider
+          label={t(
+            'Durada de la ràfega',
+            'Duración de la ráfaga',
+            'Burst duration',
+          )}
+          value={ms}
+          min={0}
+          max={12}
+          format={(v) => `${String(v)} ms`}
+          onChange={setMs}
+        />
+      </Controls>
       <Canvas
         height={222}
         label={t(
@@ -1435,55 +1484,6 @@ export function InsideFigure() {
           )
         }}
       </Canvas>
-      <Controls>
-        <Segmented
-          label={t(
-            'Emissors cap al port 4',
-            'Emisores hacia el puerto 4',
-            'Senders to port 4',
-          )}
-          value={senders}
-          options={[1, 2, 3].map((v) => ({ value: v, label: String(v) }))}
-          onChange={setSenders}
-        />
-        <Segmented
-          label={t(
-            'En arribar al 80% de la cua',
-            'Al llegar al 80% de la cola',
-            'At 80% queue',
-          )}
-          value={pause ? 'pause' : 'drop'}
-          options={[
-            {
-              value: 'drop',
-              label: t(
-                'Descarta excedent',
-                'Descartar exceso',
-                'Drop overflow',
-              ),
-            },
-            {
-              value: 'pause',
-              label: t('Envia PAUSE', 'Enviar PAUSE', 'Send PAUSE'),
-            },
-          ]}
-          onChange={(v) => {
-            setPause(v === 'pause')
-          }}
-        />
-        <Slider
-          label={t(
-            'Durada de la ràfega',
-            'Duración de la ráfaga',
-            'Burst duration',
-          )}
-          value={ms}
-          min={0}
-          max={12}
-          format={(v) => `${String(v)} ms`}
-          onChange={setMs}
-        />
-      </Controls>
       <Readings
         items={[
           {

@@ -52,6 +52,26 @@ export function SubnetFigure() {
         'IPv4 prefix and host bits',
       )}
     >
+      <Controls>
+        <TextField
+          label={t('Adreça', 'Dirección', 'Address')}
+          value={text}
+          invalid={ip === undefined}
+          onChange={setText}
+        />
+        <Slider
+          label={t(
+            'Longitud de prefix',
+            'Longitud de prefijo',
+            'Prefix length',
+          )}
+          value={length}
+          min={8}
+          max={30}
+          format={(v) => `/${String(v)}`}
+          onChange={setLength}
+        />
+      </Controls>
       <Canvas
         height={(w) => (w < 560 ? 104 : 48)}
         label={
@@ -109,26 +129,6 @@ export function SubnetFigure() {
           'Yellow bits name the host. The rest name the network.',
         )}
       </p>
-      <Controls>
-        <TextField
-          label={t('Adreça', 'Dirección', 'Address')}
-          value={text}
-          invalid={ip === undefined}
-          onChange={setText}
-        />
-        <Slider
-          label={t(
-            'Longitud de prefix',
-            'Longitud de prefijo',
-            'Prefix length',
-          )}
-          value={length}
-          min={8}
-          max={30}
-          format={(v) => `/${String(v)}`}
-          onChange={setLength}
-        />
-      </Controls>
       <Readings
         items={[
           {
@@ -191,6 +191,28 @@ export function PlanFigure() {
         'VLSM allocation inside 10.20.30.0/24',
       )}
     >
+      <Controls>
+        <Slider
+          label={t(
+            'Hosts al laboratori',
+            'Hosts en el laboratorio',
+            'Lab hosts',
+          )}
+          value={lab}
+          min={5}
+          max={126}
+          format={String}
+          onChange={setLab}
+        />
+        <Slider
+          label={t("Hosts a l'oficina", 'Hosts en la oficina', 'Office hosts')}
+          value={office}
+          min={5}
+          max={126}
+          format={String}
+          onChange={setOffice}
+        />
+      </Controls>
       <Canvas
         height={64}
         label={t(
@@ -285,28 +307,6 @@ export function PlanFigure() {
           </tbody>
         </table>
       </div>
-      <Controls>
-        <Slider
-          label={t(
-            'Hosts al laboratori',
-            'Hosts en el laboratorio',
-            'Lab hosts',
-          )}
-          value={lab}
-          min={5}
-          max={126}
-          format={String}
-          onChange={setLab}
-        />
-        <Slider
-          label={t("Hosts a l'oficina", 'Hosts en la oficina', 'Office hosts')}
-          value={office}
-          min={5}
-          max={126}
-          format={String}
-          onChange={setOffice}
-        />
-      </Controls>
       {fitsAll ? null : (
         <p>
           {t(
@@ -357,6 +357,26 @@ export function RouteFigure() {
         'Longest-prefix route lookup',
       )}
     >
+      <Controls>
+        <TextField
+          label={t(
+            'Adreça de destinació',
+            'Dirección de destino',
+            'Destination address',
+          )}
+          value={text}
+          invalid={ip === undefined}
+          onChange={setText}
+        />
+        <Segmented
+          label={t('O prova', 'O prueba', 'Or try')}
+          value={text}
+          options={['172.16.8.25', '172.16.9.25', '10.0.0.40', '8.8.8.8'].map(
+            (v) => ({ value: v, label: v }),
+          )}
+          onChange={setText}
+        />
+      </Controls>
       <div className="scroll-x">
         <table className="num w-full border-collapse text-[1rem]">
           <thead>
@@ -431,26 +451,6 @@ export function RouteFigure() {
           </tbody>
         </table>
       </div>
-      <Controls>
-        <TextField
-          label={t(
-            'Adreça de destinació',
-            'Dirección de destino',
-            'Destination address',
-          )}
-          value={text}
-          invalid={ip === undefined}
-          onChange={setText}
-        />
-        <Segmented
-          label={t('O prova', 'O prueba', 'Or try')}
-          value={text}
-          options={['172.16.8.25', '172.16.9.25', '10.0.0.40', '8.8.8.8'].map(
-            (v) => ({ value: v, label: v }),
-          )}
-          onChange={setText}
-        />
-      </Controls>
       <Readings
         items={[
           {

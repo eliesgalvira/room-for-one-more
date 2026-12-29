@@ -81,6 +81,24 @@ export function BudgetFigure() {
         ]}
         onChange={setKind}
       />
+      <Controls>
+        <Slider
+          label={t('Llars', 'Hogares', 'Homes')}
+          value={power}
+          min={1}
+          max={7}
+          format={(v) => String(2 ** v)}
+          onChange={setPower}
+        />
+        <Slider
+          label={t('Longitud de fibra', 'Longitud de fibra', 'Fibre length')}
+          value={km}
+          min={1}
+          max={30}
+          format={(v) => `${String(v)} km`}
+          onChange={setKm}
+        />
+      </Controls>
       <Canvas
         height={262}
         label={t(
@@ -184,24 +202,6 @@ export function BudgetFigure() {
           )
         }}
       </Canvas>
-      <Controls>
-        <Slider
-          label={t('Llars', 'Hogares', 'Homes')}
-          value={power}
-          min={1}
-          max={7}
-          format={(v) => String(2 ** v)}
-          onChange={setPower}
-        />
-        <Slider
-          label={t('Longitud de fibra', 'Longitud de fibra', 'Fibre length')}
-          value={km}
-          min={1}
-          max={30}
-          format={(v) => `${String(v)} km`}
-          onChange={setKm}
-        />
-      </Controls>
       <Readings
         items={[
           {
@@ -260,6 +260,19 @@ export function GemFigure() {
         '125 µs frame: 38 400 payload bytes split into 128 fragments of 300 bytes. Each colour block is one home.',
       )}
     >
+      <Slider
+        label={t(
+          'Taxa contractada per llar',
+          'Tasa contratada por hogar',
+          'Contracted rate per home',
+        )}
+        value={rate}
+        min={10}
+        max={300}
+        step={5}
+        format={(v) => `${String(v)} Mbit/s`}
+        onChange={setRate}
+      />
       <Canvas
         height={(w) => {
           const cols = w < 520 ? 16 : 32
@@ -293,19 +306,6 @@ export function GemFigure() {
           })
         }}
       </Canvas>
-      <Slider
-        label={t(
-          'Taxa contractada per llar',
-          'Tasa contratada por hogar',
-          'Contracted rate per home',
-        )}
-        value={rate}
-        min={10}
-        max={300}
-        step={5}
-        format={(v) => `${String(v)} Mbit/s`}
-        onChange={setRate}
-      />
       <Readings
         items={[
           {
@@ -366,6 +366,15 @@ export function ToneFigure() {
         'Below 138 kHz is reserved for voice and upstream. Theoretical tone sums shown; standards cap ADSL at 8 Mbit/s and ADSL2+ at 24 Mbit/s.',
       )}
     >
+      <Slider
+        label={t('Longitud del bucle', 'Longitud del bucle', 'Loop length')}
+        value={km}
+        min={0.3}
+        max={5}
+        step={0.1}
+        format={(v) => `${trim(v, 1)} km`}
+        onChange={setKm}
+      />
       <Canvas
         height={210}
         label={t(
@@ -445,15 +454,6 @@ export function ToneFigure() {
             color: 'var(--s2)',
           },
         ]}
-      />
-      <Slider
-        label={t('Longitud del bucle', 'Longitud del bucle', 'Loop length')}
-        value={km}
-        min={0.3}
-        max={5}
-        step={0.1}
-        format={(v) => `${trim(v, 1)} km`}
-        onChange={setKm}
       />
       <Readings
         items={[
@@ -667,6 +667,17 @@ export function RangingFigure() {
         'Propagation is 5 µs/km each way (10 µs/km round trip).',
       )}
     >
+      <Segmented
+        label={t('Ajust temporal', 'Ajuste temporal', 'Ranging')}
+        value={ranged ? 'on' : 'off'}
+        options={[
+          { value: 'off', label: t('Desactivat', 'Desactivado', 'Off') },
+          { value: 'on', label: t('Activat', 'Activado', 'On') },
+        ]}
+        onChange={(v) => {
+          setRanged(v === 'on')
+        }}
+      />
       <Canvas
         height={196}
         label={
@@ -740,17 +751,6 @@ export function RangingFigure() {
           )
         }}
       </Canvas>
-      <Segmented
-        label={t('Ajust temporal', 'Ajuste temporal', 'Ranging')}
-        value={ranged ? 'on' : 'off'}
-        options={[
-          { value: 'off', label: t('Desactivat', 'Desactivado', 'Off') },
-          { value: 'on', label: t('Activat', 'Activado', 'On') },
-        ]}
-        onChange={(v) => {
-          setRanged(v === 'on')
-        }}
-      />
       <Readings
         items={[
           {

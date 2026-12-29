@@ -47,6 +47,42 @@ export function SaturationFigure() {
         '8184-bit payload at 1 Mbit/s with 3 backoff doublings.',
       )}
     >
+      <Controls>
+        <Slider
+          label={t('Estacions', 'Estaciones', 'Stations')}
+          value={n}
+          min={2}
+          max={50}
+          format={String}
+          onChange={setN}
+        />
+        <Segmented
+          label={t('CWmin inicial', 'CWmin inicial', 'Initial CWmin')}
+          value={w0}
+          options={[8, 32, 128, 1024].map((v) => ({
+            value: v,
+            label: t(
+              `${String(v)} ranures`,
+              `${String(v)} ranuras`,
+              `${String(v)} slots`,
+            ),
+          }))}
+          onChange={setW0}
+        />
+        <Slider
+          label={t(
+            "Taxa d'errors de trama",
+            'Tasa de errores de trama',
+            'Frame error rate',
+          )}
+          value={errors}
+          min={0}
+          max={0.3}
+          step={0.05}
+          format={(v) => percent(v, 0)}
+          onChange={setErrors}
+        />
+      </Controls>
       <Canvas
         height={270}
         label={curves
@@ -131,42 +167,6 @@ export function SaturationFigure() {
         }}
       </Canvas>
       <Legend items={curves.map((c) => ({ label: c.name, color: c.color }))} />
-      <Controls>
-        <Slider
-          label={t('Estacions', 'Estaciones', 'Stations')}
-          value={n}
-          min={2}
-          max={50}
-          format={String}
-          onChange={setN}
-        />
-        <Segmented
-          label={t('CWmin inicial', 'CWmin inicial', 'Initial CWmin')}
-          value={w0}
-          options={[8, 32, 128, 1024].map((v) => ({
-            value: v,
-            label: t(
-              `${String(v)} ranures`,
-              `${String(v)} ranuras`,
-              `${String(v)} slots`,
-            ),
-          }))}
-          onChange={setW0}
-        />
-        <Slider
-          label={t(
-            "Taxa d'errors de trama",
-            'Tasa de errores de trama',
-            'Frame error rate',
-          )}
-          value={errors}
-          min={0}
-          max={0.3}
-          step={0.05}
-          format={(v) => percent(v, 0)}
-          onChange={setErrors}
-        />
-      </Controls>
       <Readings
         items={curves.flatMap((c) => [
           {
@@ -230,6 +230,86 @@ export function JainFigure() {
         'Sliding-window Jain index',
       )}
     >
+      <div className="flex flex-wrap gap-1.5">
+        <Segmented
+          label={t(
+            'Qui ha transmès',
+            'Quién ha transmitido',
+            'Who transmitted',
+          )}
+          value={text}
+          options={[
+            {
+              value: RUNS.taking,
+              label: t('Per torns', 'Por turnos', 'Taking turns'),
+            },
+            {
+              value: RUNS.random,
+              label: t('Accés aleatori', 'Acceso aleatorio', 'Random access'),
+            },
+            {
+              value: RUNS.capture,
+              label: t(
+                'Una estació acapara',
+                'Una estación acapara',
+                'One host insists',
+              ),
+            },
+          ]}
+          onChange={setText}
+        />
+      </div>
+      <Controls>
+        <TextField
+          label={t(
+            'Ordre de transmissió (A, B, C)',
+            'Orden de transmisión (A, B, C)',
+            'Transmission order (A, B, C)',
+          )}
+          value={text}
+          onChange={(v) => {
+            setText(v.slice(0, 40))
+          }}
+        />
+        <Slider
+          label={t(
+            'Mida de la finestra',
+            'Tamaño de la ventana',
+            'Window size',
+          )}
+          value={size}
+          min={3}
+          max={12}
+          format={(v) =>
+            t(
+              `${String(v)} paquets (${trim(v / 3)} / estació)`,
+              `${String(v)} paquetes (${trim(v / 3)} / estación)`,
+              `${String(v)} packets (${trim(v / 3)} / host)`,
+            )
+          }
+          onChange={setSize}
+        />
+        {rows.length < 2 ? null : (
+          <Slider
+            label={t(
+              'Finestra seleccionada',
+              'Ventana seleccionada',
+              'Selected window',
+            )}
+            value={at}
+            min={1}
+            max={rows.length}
+            format={(v) =>
+              t(
+                `${String(v)} de ${String(rows.length)}`,
+                `${String(v)} de ${String(rows.length)}`,
+                `${String(v)} of ${String(rows.length)}`,
+              )
+            }
+            onChange={setChosen}
+          />
+        )}
+      </Controls>
       <Canvas
         height={246}
         label={
@@ -331,86 +411,6 @@ export function JainFigure() {
           )
         }}
       </Canvas>
-      <div className="flex flex-wrap gap-1.5">
-        <Segmented
-          label={t(
-            'Qui ha transmès',
-            'Quién ha transmitido',
-            'Who transmitted',
-          )}
-          value={text}
-          options={[
-            {
-              value: RUNS.taking,
-              label: t('Per torns', 'Por turnos', 'Taking turns'),
-            },
-            {
-              value: RUNS.random,
-              label: t('Accés aleatori', 'Acceso aleatorio', 'Random access'),
-            },
-            {
-              value: RUNS.capture,
-              label: t(
-                'Una estació acapara',
-                'Una estación acapara',
-                'One host insists',
-              ),
-            },
-          ]}
-          onChange={setText}
-        />
-      </div>
-      <Controls>
-        <TextField
-          label={t(
-            'Ordre de transmissió (A, B, C)',
-            'Orden de transmisión (A, B, C)',
-            'Transmission order (A, B, C)',
-          )}
-          value={text}
-          onChange={(v) => {
-            setText(v.slice(0, 40))
-          }}
-        />
-        <Slider
-          label={t(
-            'Mida de la finestra',
-            'Tamaño de la ventana',
-            'Window size',
-          )}
-          value={size}
-          min={3}
-          max={12}
-          format={(v) =>
-            t(
-              `${String(v)} paquets (${trim(v / 3)} / estació)`,
-              `${String(v)} paquetes (${trim(v / 3)} / estación)`,
-              `${String(v)} packets (${trim(v / 3)} / host)`,
-            )
-          }
-          onChange={setSize}
-        />
-        {rows.length < 2 ? null : (
-          <Slider
-            label={t(
-              'Finestra seleccionada',
-              'Ventana seleccionada',
-              'Selected window',
-            )}
-            value={at}
-            min={1}
-            max={rows.length}
-            format={(v) =>
-              t(
-                `${String(v)} de ${String(rows.length)}`,
-                `${String(v)} de ${String(rows.length)}`,
-                `${String(v)} of ${String(rows.length)}`,
-              )
-            }
-            onChange={setChosen}
-          />
-        )}
-      </Controls>
       <Readings
         items={[
           {
@@ -466,6 +466,31 @@ export function HiddenFigure() {
         'Radio range is 80 m; station A sits 50 m left of the AP.',
       )}
     >
+      <Controls>
+        <Slider
+          label={t(
+            "Distància de B a l'AP",
+            'Distancia de B al AP',
+            'Distance of B from AP',
+          )}
+          value={far}
+          min={20}
+          max={75}
+          format={(v) => `${String(v)} m`}
+          onChange={setFar}
+        />
+        <Segmented
+          label="RTS/CTS"
+          value={rts ? 'on' : 'off'}
+          options={[
+            { value: 'off', label: t('Desactivat', 'Desactivado', 'Off') },
+            { value: 'on', label: t('Activat', 'Activado', 'On') },
+          ]}
+          onChange={(v) => {
+            setRts(v === 'on')
+          }}
+        />
+      </Controls>
       <Canvas
         height={(w) => 160 * Math.min(w / 290, 1.7) + 8}
         label={t(
@@ -532,31 +557,6 @@ export function HiddenFigure() {
           )
         }}
       </Canvas>
-      <Controls>
-        <Slider
-          label={t(
-            "Distància de B a l'AP",
-            'Distancia de B al AP',
-            'Distance of B from AP',
-          )}
-          value={far}
-          min={20}
-          max={75}
-          format={(v) => `${String(v)} m`}
-          onChange={setFar}
-        />
-        <Segmented
-          label="RTS/CTS"
-          value={rts ? 'on' : 'off'}
-          options={[
-            { value: 'off', label: t('Desactivat', 'Desactivado', 'Off') },
-            { value: 'on', label: t('Activat', 'Activado', 'On') },
-          ]}
-          onChange={(v) => {
-            setRts(v === 'on')
-          }}
-        />
-      </Controls>
       <Readings
         items={[
           {
@@ -609,6 +609,18 @@ export function ChannelFigure() {
         '2.4 GHz channel overlap',
       )}
     >
+      <Slider
+        label={t(
+          'Canal del segon AP',
+          'Canal del segundo AP',
+          'Second AP channel',
+        )}
+        value={other}
+        min={1}
+        max={13}
+        format={String}
+        onChange={setOther}
+      />
       <Canvas
         height={176}
         label={t(
@@ -660,18 +672,6 @@ export function ChannelFigure() {
           )
         }}
       </Canvas>
-      <Slider
-        label={t(
-          'Canal del segon AP',
-          'Canal del segundo AP',
-          'Second AP channel',
-        )}
-        value={other}
-        min={1}
-        max={13}
-        format={String}
-        onChange={setOther}
-      />
       <Readings
         items={[
           {

@@ -52,7 +52,9 @@ export function NumberField({
             }
           }}
         />
-        <span className="text-[0.95rem] text-soft">{unit}</span>
+        <span className="text-[0.95rem] whitespace-nowrap text-soft">
+          {unit}
+        </span>
       </div>
     </div>
   )

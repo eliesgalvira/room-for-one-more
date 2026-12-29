@@ -48,6 +48,28 @@ export function WindowTimeFigure() {
         '1250-byte segments on a 10 Mbit/s link (1 ms serialisation each). Time runs downward.',
       )}
     >
+      <Controls>
+        <Slider
+          label={t('Finestra', 'Ventana', 'Window')}
+          value={window}
+          min={1}
+          max={21}
+          format={(v) => plural(v, seg, segs)}
+          onChange={setWindow}
+        />
+        <Slider
+          label={t(
+            'RTT de propagació',
+            'RTT de propagación',
+            'Propagation RTT',
+          )}
+          value={rtt}
+          min={2}
+          max={20}
+          format={(v) => `${String(v)} ms`}
+          onChange={setRtt}
+        />
+      </Controls>
       <Canvas
         height={330}
         label={t(
@@ -122,28 +144,6 @@ export function WindowTimeFigure() {
           { label: 'ACK', color: 'var(--s4)' },
         ]}
       />
-      <Controls>
-        <Slider
-          label={t('Finestra', 'Ventana', 'Window')}
-          value={window}
-          min={1}
-          max={21}
-          format={(v) => plural(v, seg, segs)}
-          onChange={setWindow}
-        />
-        <Slider
-          label={t(
-            'RTT de propagació',
-            'RTT de propagación',
-            'Propagation RTT',
-          )}
-          value={rtt}
-          min={2}
-          max={20}
-          format={(v) => `${String(v)} ms`}
-          onChange={setRtt}
-        />
-      </Controls>
       <Readings
         items={[
           {
@@ -187,6 +187,14 @@ export function AckFigure() {
         'Cumulative ACKs after a lost segment',
       )}
     >
+      <Slider
+        label={t('Segment perdut', 'Segmento perdido', 'Lost segment')}
+        value={lost}
+        min={1}
+        max={7}
+        format={String}
+        onChange={setLost}
+      />
       <Canvas
         height={138}
         label={t(
@@ -273,14 +281,6 @@ export function AckFigure() {
           },
         ]}
       />
-      <Slider
-        label={t('Segment perdut', 'Segmento perdido', 'Lost segment')}
-        value={lost}
-        min={1}
-        max={7}
-        format={String}
-        onChange={setLost}
-      />
       <Readings
         items={[
           {
@@ -341,6 +341,75 @@ export function CwndFigure() {
         'Initial ssthresh = 16 segments. Click any round bar or number to toggle a loss.',
       )}
     >
+      <Controls>
+        <Segmented
+          label={t(
+            'Tipus de pèrdua a commutar',
+            'Tipo de pérdida a alternar',
+            'Loss type to toggle',
+          )}
+          value={kind}
+          options={[
+            {
+              value: 'duplicate ACKs',
+              label: t(
+                '3 ACK duplicats',
+                '3 ACK duplicados',
+                '3 duplicate ACKs',
+              ),
+            },
+            {
+              value: 'timeout',
+              label: t(
+                'Temporitzador (timeout)',
+                'Temporizador (timeout)',
+                'Timeout',
+              ),
+            },
+          ]}
+          onChange={setKind}
+        />
+        <Slider
+          label={t(
+            'Finestra de recepció (rwnd)',
+            'Ventana de recepción (rwnd)',
+            'Receiver window (rwnd)',
+          )}
+          value={rwnd}
+          min={4}
+          max={28}
+          format={(v) => plural(v, seg, segs)}
+          onChange={setRwnd}
+        />
+        <fieldset className="sm:col-span-2">
+          <legend className="mb-1.5 text-[0.95rem]">
+            {t(
+              'Commuta pèrdua a la ronda',
+              'Alternar pérdida en la ronda',
+              'Toggle loss in round',
+            )}
+          </legend>
+          <div className="flex flex-wrap gap-1">
+            {trace.map((p) => (
+              <button
+                key={p.round}
+                type="button"
+                aria-pressed={p.loss !== undefined}
+                onClick={() => {
+                  const next = new Map(losses)
+                  if (!next.delete(p.round)) {
+                    next.set(p.round, kind)
+                  }
+                  setLosses(next)
+                }}
+                className="num min-h-9 min-w-9 rounded border border-edge bg-raised text-[0.95rem] hover:border-ink aria-pressed:border-bad aria-pressed:font-bold aria-pressed:text-bad"
+              >
+                {p.round}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      </Controls>
       <Canvas
         height={270}
         label={t(
@@ -488,75 +557,6 @@ export function CwndFigure() {
           },
         ]}
       />
-      <Controls>
-        <Segmented
-          label={t(
-            'Tipus de pèrdua a commutar',
-            'Tipo de pérdida a alternar',
-            'Loss type to toggle',
-          )}
-          value={kind}
-          options={[
-            {
-              value: 'duplicate ACKs',
-              label: t(
-                '3 ACK duplicats',
-                '3 ACK duplicados',
-                '3 duplicate ACKs',
-              ),
-            },
-            {
-              value: 'timeout',
-              label: t(
-                'Temporitzador (timeout)',
-                'Temporizador (timeout)',
-                'Timeout',
-              ),
-            },
-          ]}
-          onChange={setKind}
-        />
-        <Slider
-          label={t(
-            'Finestra de recepció (rwnd)',
-            'Ventana de recepción (rwnd)',
-            'Receiver window (rwnd)',
-          )}
-          value={rwnd}
-          min={4}
-          max={28}
-          format={(v) => plural(v, seg, segs)}
-          onChange={setRwnd}
-        />
-        <fieldset className="sm:col-span-2">
-          <legend className="mb-1.5 text-[0.95rem]">
-            {t(
-              'Commuta pèrdua a la ronda',
-              'Alternar pérdida en la ronda',
-              'Toggle loss in round',
-            )}
-          </legend>
-          <div className="flex flex-wrap gap-1">
-            {trace.map((p) => (
-              <button
-                key={p.round}
-                type="button"
-                aria-pressed={p.loss !== undefined}
-                onClick={() => {
-                  const next = new Map(losses)
-                  if (!next.delete(p.round)) {
-                    next.set(p.round, kind)
-                  }
-                  setLosses(next)
-                }}
-                className="num min-h-9 min-w-9 rounded border border-edge bg-raised text-[0.95rem] hover:border-ink aria-pressed:border-bad aria-pressed:font-bold aria-pressed:text-bad"
-              >
-                {p.round}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-      </Controls>
       <Readings
         items={[
           {

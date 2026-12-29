@@ -66,6 +66,21 @@ export function RateFigure() {
         'Peak and mean rate',
       )}
     >
+      <Controls>
+        <Slider
+          label={t(
+            'Arribada del 3r paquet',
+            'Llegada del 3.er paquete',
+            '3rd packet arrival',
+          )}
+          value={move}
+          min={4.5}
+          max={8}
+          step={0.5}
+          format={(v) => `${trim(v)} ms`}
+          onChange={setMove}
+        />
+      </Controls>
       <Canvas
         height={230}
         label={t(
@@ -150,21 +165,6 @@ export function RateFigure() {
           { label: t('mitjana', 'media', 'mean'), color: 'var(--ink)' },
         ]}
       />
-      <Controls>
-        <Slider
-          label={t(
-            'Arribada del 3r paquet',
-            'Llegada del 3.er paquete',
-            '3rd packet arrival',
-          )}
-          value={move}
-          min={4.5}
-          max={8}
-          step={0.5}
-          format={(v) => `${trim(v)} ms`}
-          onChange={setMove}
-        />
-      </Controls>
       <Readings
         items={[
           {
@@ -777,66 +777,6 @@ export function BucketFigure({ dual = false }: { readonly dual?: boolean }) {
             )
       }
     >
-      <VerdictLegend />
-      <BucketPlot
-        name={
-          dual
-            ? t(
-                "Galleda de pic, X' (ms)",
-                "Cubeta de pico, X' (ms)",
-                "Peak bucket, X' (ms)",
-              )
-            : t(
-                "Nivell galleda, X' (ms)",
-                "Nivel cubeta, X' (ms)",
-                "Bucket level, X' (ms)",
-              )
-        }
-        steps={steps}
-        params={peak}
-        until={until}
-        active={active}
-      />
-      {second === undefined ? null : (
-        <BucketPlot
-          name={t(
-            "Galleda sostinguda, X' (ms)",
-            "Cubeta sostenida, X' (ms)",
-            "Sustained bucket, X' (ms)",
-          )}
-          steps={second}
-          params={slow}
-          until={until}
-        />
-      )}
-      <Actions>
-        <Button
-          primary
-          onClick={() => {
-            show(shown >= times.length ? 1 : shown + 1)
-          }}
-        >
-          {shown >= times.length
-            ? t('Repeteix', 'Repetir', 'Replay')
-            : t('Paquet següent', 'Siguiente paquete', 'Next packet')}
-        </Button>
-        {shown < times.length ? (
-          <Button
-            onClick={() => {
-              show(times.length)
-            }}
-          >
-            {t("Mostra'ls tots", 'Mostrar todos', 'Show all')}
-          </Button>
-        ) : null}
-      </Actions>
-      {active === undefined ? null : <BucketFlow step={active} params={peak} />}
-      <BucketTable
-        steps={steps}
-        second={second}
-        active={dual ? undefined : picked}
-        onPick={setPicked}
-      />
       <TimesField
         label={t(
           "Instants d'arribada",
@@ -898,6 +838,66 @@ export function BucketFigure({ dual = false }: { readonly dual?: boolean }) {
           </>
         ) : null}
       </div>
+      <VerdictLegend />
+      <BucketPlot
+        name={
+          dual
+            ? t(
+                "Galleda de pic, X' (ms)",
+                "Cubeta de pico, X' (ms)",
+                "Peak bucket, X' (ms)",
+              )
+            : t(
+                "Nivell galleda, X' (ms)",
+                "Nivel cubeta, X' (ms)",
+                "Bucket level, X' (ms)",
+              )
+        }
+        steps={steps}
+        params={peak}
+        until={until}
+        active={active}
+      />
+      {second === undefined ? null : (
+        <BucketPlot
+          name={t(
+            "Galleda sostinguda, X' (ms)",
+            "Cubeta sostenida, X' (ms)",
+            "Sustained bucket, X' (ms)",
+          )}
+          steps={second}
+          params={slow}
+          until={until}
+        />
+      )}
+      <Actions>
+        <Button
+          primary
+          onClick={() => {
+            show(shown >= times.length ? 1 : shown + 1)
+          }}
+        >
+          {shown >= times.length
+            ? t('Repeteix', 'Repetir', 'Replay')
+            : t('Paquet següent', 'Siguiente paquete', 'Next packet')}
+        </Button>
+        {shown < times.length ? (
+          <Button
+            onClick={() => {
+              show(times.length)
+            }}
+          >
+            {t("Mostra'ls tots", 'Mostrar todos', 'Show all')}
+          </Button>
+        ) : null}
+      </Actions>
+      {active === undefined ? null : <BucketFlow step={active} params={peak} />}
+      <BucketTable
+        steps={steps}
+        second={second}
+        active={dual ? undefined : picked}
+        onPick={setPicked}
+      />
       <Readings
         items={[
           {
@@ -954,6 +954,28 @@ export function WindowFigure() {
         'Arrivals at 2, 7, 12, 16, 22, and 41 ms; 10 ms windows; sizes in kbit.',
       )}
     >
+      <Controls>
+        <Slider
+          label={t(
+            'Quota per finestra',
+            'Cuota por ventana',
+            'Quota per window',
+          )}
+          value={quota}
+          min={5}
+          max={9}
+          format={(v) => `${String(v)} kbit`}
+          onChange={setQuota}
+        />
+        <Slider
+          label={t('Tolerància', 'Tolerancia', 'Tolerance')}
+          value={tolerance}
+          min={0}
+          max={5}
+          format={(v) => `${String(v)} kbit`}
+          onChange={setTolerance}
+        />
+      </Controls>
       <Legend
         items={[
           { label: t('regular', 'regular', 'regular'), color: 'var(--ok)' },
@@ -1112,28 +1134,6 @@ export function WindowFigure() {
           )
         }}
       </Canvas>
-      <Controls>
-        <Slider
-          label={t(
-            'Quota per finestra',
-            'Cuota por ventana',
-            'Quota per window',
-          )}
-          value={quota}
-          min={5}
-          max={9}
-          format={(v) => `${String(v)} kbit`}
-          onChange={setQuota}
-        />
-        <Slider
-          label={t('Tolerància', 'Tolerancia', 'Tolerance')}
-          value={tolerance}
-          min={0}
-          max={5}
-          format={(v) => `${String(v)} kbit`}
-          onChange={setTolerance}
-        />
-      </Controls>
       <Readings
         items={[
           {
@@ -1182,6 +1182,59 @@ export function TokenFigure() {
         'Seven 1500-byte packets arriving at 0, 1, 2, 3, 4, 12, and 13 ms. Tokens in kB.',
       )}
     >
+      <Controls>
+        <Slider
+          label={t(
+            'Velocitat de fitxes r',
+            'Velocidad de fichas r',
+            'Token rate r',
+          )}
+          value={rate}
+          min={0.1}
+          max={1.5}
+          step={0.1}
+          format={(v) => `${trim(v * 8, 1)} Mbit/s`}
+          onChange={setRate}
+        />
+        <Slider
+          label={t('Profunditat b', 'Profundidad b', 'Bucket depth b')}
+          value={depth}
+          min={1.5}
+          max={6}
+          step={0.5}
+          format={(v) => `${trim(v, 1)} kB`}
+          onChange={setDepth}
+        />
+        <Segmented
+          label={t(
+            'Si falten fitxes',
+            'Si faltan fichas',
+            'When short of tokens',
+          )}
+          value={waits ? 'waits' : 'dropped'}
+          options={[
+            {
+              value: 'dropped',
+              label: t(
+                'Descarta (policia)',
+                'Descartar (policía)',
+                'Discard (policer)',
+              ),
+            },
+            {
+              value: 'waits',
+              label: t(
+                'Encua (conformador)',
+                'Encolar (conformador)',
+                'Queue (shaper)',
+              ),
+            },
+          ]}
+          onChange={(v) => {
+            setWaits(v === 'waits')
+          }}
+        />
+      </Controls>
       <ul className="flex flex-wrap gap-x-5 gap-y-1 text-[0.95rem]">
         <li>
           <VerdictLabel
@@ -1291,59 +1344,6 @@ export function TokenFigure() {
           )
         }}
       </Canvas>
-      <Controls>
-        <Slider
-          label={t(
-            'Velocitat de fitxes r',
-            'Velocidad de fichas r',
-            'Token rate r',
-          )}
-          value={rate}
-          min={0.1}
-          max={1.5}
-          step={0.1}
-          format={(v) => `${trim(v * 8, 1)} Mbit/s`}
-          onChange={setRate}
-        />
-        <Slider
-          label={t('Profunditat b', 'Profundidad b', 'Bucket depth b')}
-          value={depth}
-          min={1.5}
-          max={6}
-          step={0.5}
-          format={(v) => `${trim(v, 1)} kB`}
-          onChange={setDepth}
-        />
-        <Segmented
-          label={t(
-            'Si falten fitxes',
-            'Si faltan fichas',
-            'When short of tokens',
-          )}
-          value={waits ? 'waits' : 'dropped'}
-          options={[
-            {
-              value: 'dropped',
-              label: t(
-                'Descarta (policia)',
-                'Descartar (policía)',
-                'Discard (policer)',
-              ),
-            },
-            {
-              value: 'waits',
-              label: t(
-                'Encua (conformador)',
-                'Encolar (conformador)',
-                'Queue (shaper)',
-              ),
-            },
-          ]}
-          onChange={(v) => {
-            setWaits(v === 'waits')
-          }}
-        />
-      </Controls>
       <Readings
         items={[
           waits
@@ -1426,6 +1426,30 @@ export function BurstFigure() {
         '10 Mbit/s access line, Tc = 6 ms, Be = 12 kbit.',
       )}
     >
+      <Controls>
+        <Slider
+          label={t(
+            'Velocitat compromesa CIR',
+            'Velocidad comprometida CIR',
+            'Committed rate CIR',
+          )}
+          value={cir}
+          min={2}
+          max={6}
+          format={(v) => `${String(v)} Mbit/s`}
+          onChange={setCir}
+        />
+        <Segmented
+          label={t('Mida de trama', 'Tamaño de trama', 'Frame size')}
+          value={size}
+          options={[
+            { value: 0.5, label: '500 bytes' },
+            { value: 1, label: '1000 bytes' },
+            { value: 1.5, label: '1500 bytes' },
+          ]}
+          onChange={setSize}
+        />
+      </Controls>
       <Canvas
         height={260}
         label={t(
@@ -1511,30 +1535,6 @@ export function BurstFigure() {
         }}
       </Canvas>
       <Legend items={Object.values(names)} />
-      <Controls>
-        <Slider
-          label={t(
-            'Velocitat compromesa CIR',
-            'Velocidad comprometida CIR',
-            'Committed rate CIR',
-          )}
-          value={cir}
-          min={2}
-          max={6}
-          format={(v) => `${String(v)} Mbit/s`}
-          onChange={setCir}
-        />
-        <Segmented
-          label={t('Mida de trama', 'Tamaño de trama', 'Frame size')}
-          value={size}
-          options={[
-            { value: 0.5, label: '500 bytes' },
-            { value: 1, label: '1000 bytes' },
-            { value: 1.5, label: '1500 bytes' },
-          ]}
-          onChange={setSize}
-        />
-      </Controls>
       <Readings
         items={[
           { label: 'Bc', value: `${trim(committed)} kbit` },
